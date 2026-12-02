@@ -1,0 +1,1924 @@
+; DRV-WT: WAVETABLE 0.8, a wavetable voice for leads, basses and drones (2026-11-16).
+;
+; BANK picks eight banks of 11 waves (VOX METL ADDT LFSR CHIP ODSA VRBS LQ-P). The waves
+; are built in this track's memory when BANK changes (about 33 ms of silence),
+; from the harmonic recipes at the end of the program. POS morphs through the
+; 11 waves; DRFT lets POS wander by itself (two slow triangles, 9 s and 15 s).
+; Two oscillators read the morphed wave; DTUN detunes the second (0 = one voice).
+; A trigger starts the envelope: ATK 4 ms ... 0.9 s, DEC 10 ms ... 2 s, 127 holds.
+; CUT is a gentle low-pass.
+;
+
+; Y:(r6+1) PTCH  Y:(r6+3) POS   Y:(r6+4) DRFT  Y:(r6+6) DTUN
+; Y:(r6+2) BANK  Y:(r6+7) ATK   Y:(r6+8) DEC   Y:(r6+5) CUT
+; Y:(r6+9) envelope   Y:(r6+10) 1 while it rises   Y:(r6+11), (r6+12) the phases
+; Y:(r6+13) first word of the track memory
+; Y:(r6+14), (r6+15) the two drifts   Y:(r6+16) low-pass  Y:(r6+17) POS, smoothed  Y:(r6+18) DC
+; Y:(r6+19) the bank in memory   Y:(r6+20) building: the wave (0 ... 10), 11 = mix, 12 = ready
+; Y:(r6+21) building: the first point of this block; playing: the half to refresh (0 / 64)
+; Y:(r6+22 ... 63) the amplitudes of the wave being built
+; Track memory: waves 0 ... 10 at +0, +128, ... ; the playing wave at +1408.
+
+        section DRV_WT
+
+INIT:
+        clr     a
+        move    a,y:(r6+9)
+        move    a,y:(r6+10)
+        move    a,y:(r6+11)
+        move    a,y:(r6+12)
+        move    a,y:(r6+14)
+        move    a,y:(r6+16)
+        move    a,y:(r6+17)
+        move    a,y:(r6+18)
+        move    a,y:(r6+20)
+        move    a,y:(r6+21)
+        move    #>$2aaaaa,x0
+        move    x0,y:(r6+15)
+        move    #>$ffffff,x0            ; no bank yet: the first block builds one
+        move    x0,y:(r6+19)
+        move    r1,a                    ; the track number, 0...15
+        move    a1,x0
+        asl     a
+        add     x0,a
+        asl     #9,a,a                  ; 1,536 x track
+TRACK_MEMORY:
+        move    #>$000000,x0            ; symbol 6: track 1's first word
+        add     x0,a
+        move    a1,y:(r6+13)
+        rts
+
+TRIG:
+        move    #>1,x0
+        move    x0,y:(r6+10)
+        move    y:(r6+11),x0            ; the second oscillator starts with the first:
+        move    x0,y:(r6+12)            ; every note the same, whatever DTUN
+        rts
+
+; The envelope multiplier for B (a fraction, setting / 128) in A: 1 - k, where
+; k is A on entry (the step at the shortest time) times 2^-(B log2 B0), with
+; log2(B0) / 8 in X1; from 126.5 it holds.
+DECAY:
+        move    #>$7e8000,x0
+        cmp     x0,b
+        bge     <DECAY_HOLD
+        asl     a                       ; 2 K, as the shift below is one more
+        move    a,y1
+        move    b1,x0
+        mpy     x0,x1,a                 ; y / 8
+        move    a1,b
+        lsr     #20,b                   ; n = the whole part of y
+        add     #1,b
+        and     #>$0fffff,a
+        lsl     #3,a                    ; f = the rest
+        move    a1,x0
+        move    #>$7fffff,a
+        sub     x0,a                    ; g = 1 - f
+        move    a1,x0
+        move    #>$04f3ce,a             ; 2^g / 2 = 0.5 + g (c1 + g (c2 + g c3)) / 2
+        move    a,y0
+        mpy     x0,y0,a
+        add     #>$0e8630,a
+        move    a,y0
+        mpy     x0,y0,a
+        add     #>$2c81ed,a
+        move    a,y0
+        mpy     x0,y0,a
+        add     #>$400000,a
+        move    a,x0
+        mpy     x0,y1,a                 ; 2 K x 2^g / 2
+        move    b1,x0
+        rep     x0                      ; / 2^(n + 1), never a count of 0
+        asr     a
+        move    a,x0
+        move    #>$7fffff,a
+        sub     x0,a
+        rts
+DECAY_HOLD:
+        move    #>$7fffff,a
+        rts
+
+; The playing wave, 64 points from Y:(r6+21): wave i + m (wave i+1 - wave i), i + m = 10 POS.
+MIX:
+        move    y:(r6+17),x0
+        move    #>10,y0
+        mpy     x0,y0,a                 ; A1 = i, A0 = m
+        move    a0,b
+        lsr     #1,b
+        move    b1,y1                   ; m
+        move    #>$7fffff,b
+        sub     y1,b
+        move    b1,y0                   ; 1 - m
+        lsl     #7,a                    ; 128 i
+        move    y:(r6+21),x0
+        add     x0,a
+        move    y:(r6+13),x0
+        add     x0,a
+        move    a1,r2                   ; wave i
+        move    #>128,x0
+        add     x0,a
+        move    a1,r3                   ; wave i + 1
+        move    y:(r6+13),a
+        move    #>1408,x0
+        add     x0,a
+        move    y:(r6+21),x0
+        add     x0,a
+        move    a1,r4                   ; the playing wave
+        move    y:(r2)+,x0
+MIX_LOOP:
+        do      #64,MIX_END
+        mpy     x0,y0,a         y:(r3)+,x1
+        mac     x1,y1,a         y:(r2)+,x0
+        move    a,y:(r4)+
+MIX_END:
+        rts
+
+; P (PTCH) on the nearest semitone, in A1 (0.7, the code of DRV-ST 0.6). The knob has
+; 16 steps an octave; the octave: P is doubled until it lies in the top one, which
+; starts a quarter tone below C8. Uses A B X0 Y0 R2 R3.
+SNAP:
+        move    y:(r6+1),a
+        move    #>$05e6e8,x0
+        cmp     x0,a
+        tgt     x0,a
+        ; The octave without a loop (0.8): k doublings (R2), 9 at most, in steps 9 | 4 2 1 1.
+        move    #>0,r2
+        move    #>$0002f4,x0            ; below this, 9 doublings
+        cmp     x0,a
+        bge     <OCT_4
+        asl     #9,a,a
+        move    #>9,r2
+        bra     <OCT_DONE
+OCT_4:
+        move    #>$002f38,x0
+        cmp     x0,a
+        bge     <OCT_2
+        asl     #4,a,a
+        move    #>4,r2
+OCT_2:
+        move    #>$00bcdd,x0
+        cmp     x0,a
+        bge     <OCT_1
+        asl     #2,a,a
+        move    (r2)+
+        move    (r2)+
+OCT_1:
+        move    #>$02f374,x0
+        cmp     x0,a
+        bge     <OCT_1B
+        asl     a
+        move    (r2)+
+OCT_1B:
+        cmp     x0,a
+        bge     <OCT_DONE
+        asl     a
+        move    (r2)+
+OCT_DONE:
+        ; The nearest semitone, 0...11 above C (0.8): a bin of 8192 holds at most one
+        ; step, so a table of 24 bins and one compare with the next step.
+        move    #>$02f374,x0
+        cmp     x0,a
+        tlt     x0,a
+        move    a1,y0
+        sub     x0,a
+        asr     #13,a,a
+SEMI_TAB:
+        move    #>BINS,x0
+        add     x0,a
+        move    a1,r3
+        nop
+        movem   p:(r3),b
+SEMI_NEXT:
+        move    #>NEXTS,x0
+        tfr     b,a
+        add     x0,a
+        move    a1,r3
+        move    y0,a
+        movem   p:(r3),x0
+        cmp     x0,a
+        blt     <SEMI_OK
+        add     #1,b
+SEMI_OK:
+RATIO_TAB:
+        move    #>RATIOS,x0             ; half the frequency ratio of the semitone, from a table
+        add     x0,b
+        move    b1,r3
+        nop
+        movem   p:(r3),a
+        move    a1,y0
+        move    #>$030997,x0            ; C8
+        mpy     x0,y0,a
+        asl     a
+        move    r2,b
+        tst     b
+        beq     <NOTE_SET
+        move    b1,x0
+        rep     x0
+        asr     a
+NOTE_SET:
+        rts
+
+RENDER:
+        movec   #>$ffffff,m0
+        movec   #>$ffffff,m1
+        movec   #>$ffffff,m2
+        movec   #>$ffffff,m3
+        movec   #>$ffffff,m4
+        movec   #>$ffffff,m5
+        ; The envelope, once a block.
+        move    y:(r6+10),a
+        tst     a
+        beq     <FALL
+        move    y:(r6+7),b              ; rising: env += k (1.25 - env)
+        move    #>$7e0000,x0          ; ATK never holds
+        cmp     x0,b
+        tgt     x0,b
+        move    #>$7e7a5c,x1
+        move    #>$266666,a
+        bsr     DECAY
+        move    a,x0
+        move    #>$7fffff,a
+        sub     x0,a
+        move    a,x1                    ; k
+        move    y:(r6+9),b
+        move    #>$7fffff,a
+        sub     b,a
+        move    a,y0
+        mpy     x1,y0,a                 ; k (1 - env)
+        move    x1,y0
+        move    #>$200000,x0
+        mac     x0,y0,a                 ; + k / 4
+        add     b,a
+        move    #>$7fffff,x0
+        cmp     x0,a
+        blt     <ENV_SET
+        move    x0,a                    ; at the top it starts to fall
+        clr     b
+        move    b,y:(r6+10)
+        bra     <ENV_SET
+FALL:
+        move    y:(r6+8),b
+        move    #>$7c3e35,x1
+        move    #>$08f582,a
+        bsr     DECAY
+        move    a,x0
+        move    y:(r6+9),y0
+        mpy     x0,y0,a
+ENV_SET:
+        move    a,y:(r6+9)
+
+        ; The drift: two triangles 0 ... 1, about 9 s and 15 s round; their mean, -0.5 ... 0.5.
+        move    y:(r6+14),a
+        add     #>1361,a
+        move    a1,y:(r6+14)
+        move    a1,a
+        abs     a
+        move    a,x0
+        move    y:(r6+15),a
+        add     #>811,a
+        move    a1,y:(r6+15)
+        move    a1,a
+        abs     a
+        move    a,y0
+        move    x0,a
+        asr     a
+        move    a,x0
+        move    y0,a
+        asr     a
+        add     x0,a
+        sub     #>$400000,a
+        move    a,x0
+        move    y:(r6+4),y0             ; x DRFT
+        mpy     x0,y0,a
+        move    y:(r6+3),x0             ; + POS, kept in 0 ... 1
+        add     x0,a
+        clr     b
+        cmp     b,a
+        tlt     b,a
+        move    #>$7fffff,y0
+        cmp     y0,a
+        tgt     y0,a
+        move    y:(r6+17),b             ; moving there over a few ms
+        sub     b,a
+        asr     #2,a,a
+        add     b,a
+        move    a,y:(r6+17)
+
+        ; BANK: 8 banks. A new one is built first.
+        move    y:(r6+2),x0
+        move    #>524288,y0
+        mpy     x0,y0,b
+        move    y:(r6+19),x0
+        move    b1,b
+        cmp     x0,b
+        beq     <SAME
+        move    b1,y:(r6+19)
+        clr     a
+        move    a,y:(r6+20)
+        move    a,y:(r6+21)
+SAME:
+        move    y:(r6+20),a
+        move    #>12,x0
+        cmp     x0,a
+        bge     PLAY
+        move    #>11,x0
+        cmp     x0,a
+        bne     <BUILD
+        clr     a                       ; all waves built: the playing wave, whole
+        move    a,y:(r6+21)
+        bsr     MIX
+        move    #>64,x0
+        move    x0,y:(r6+21)
+        bsr     MIX
+        clr     a
+        move    a,y:(r6+21)
+        move    #>12,x0
+        move    x0,y:(r6+20)
+        bra     SILENT
+
+BUILD:
+        move    y:(r6+21),b
+        tst     b
+        bne     <POINTS
+        ; A new wave: its recipe, at RECIPES + 15 (11 bank + wave).
+        move    y:(r6+19),a
+        move    a1,x0
+        lsl     #3,a                    ; 8 bank
+        add     x0,a
+        add     x0,a
+        add     x0,a                    ; 11 bank
+        move    y:(r6+20),x0
+        add     x0,a
+        move    a1,x0
+        lsl     #4,a
+        sub     x0,a                    ; x 15
+RECIPE:
+        move    #>RECIPES,x0
+        add     x0,a
+        move    a1,r2
+        move    r6,a
+        add     #22,a
+        move    a1,r4
+        movem   p:(r2)+,y1              ; the gain
+UNP_LOOP:
+        do      #14,UNP_END
+        movem   p:(r2)+,a               ; three amplitudes, 8 bits each
+        move    a1,b
+        and     #>$ff0000,b
+        move    b1,x0                   ; x = s / 128
+        abs     b
+        move    b,y0
+        mpy     x0,y0,b
+        move    b,x0
+        mpy     x0,y1,b                 ; x |x| gain
+        move    b,y:(r4)+
+        lsl     #8,a
+        move    a1,b
+        and     #>$ff0000,b
+        move    b1,x0                   ; x = s / 128
+        abs     b
+        move    b,y0
+        mpy     x0,y0,b
+        move    b,x0
+        mpy     x0,y1,b                 ; x |x| gain
+        move    b,y:(r4)+
+        lsl     #8,a
+        move    a1,b
+        and     #>$ff0000,b
+        move    b1,x0                   ; x = s / 128
+        abs     b
+        move    b,y0
+        mpy     x0,y0,b
+        move    b,x0
+        mpy     x0,y1,b                 ; x |x| gain
+        move    b,y:(r4)+
+        lsl     #8,a
+UNP_END:
+POINTS:
+        ; 16 points: y(n) = sum over h of amp(h) sin(2 pi h n / 128), the sine table read every 256 n.
+        move    y:(r6+20),a
+        lsl     #7,a
+        move    y:(r6+21),x0
+        add     x0,a
+        move    y:(r6+13),x0
+        add     x0,a
+        move    a1,r5
+        move    y:(r6+21),b
+        lsl     #8,b
+SINE:
+        move    #>$000000,x1            ; symbol 1: the sine table
+        move    #>256,y1
+        move    r6,a
+        add     #22,a
+        move    a1,r1
+        movec   #>$7fff,m3              ; the table is 32,768 words: read it round
+BLD_LOOP:
+        do      #16,BLD_END
+        move    b1,n3
+        add     x1,b
+        move    b1,r3
+        sub     x1,b
+        add     y1,b
+        move    r1,r4
+        clr     a               x:(r3)+n3,x0    y:(r4)+,y0
+        rep     #41
+        mac     x0,y0,a         x:(r3)+n3,x0    y:(r4)+,y0
+        macr    x0,y0,a
+        move    a,y:(r5)+
+BLD_END:
+        movec   #>$ffffff,m3
+        move    y:(r6+21),a
+        add     #16,a
+        move    #>128,x0
+        cmp     x0,a
+        blt     <NEXT_POINTS
+        move    y:(r6+20),b             ; the wave is done
+        add     #1,b
+        move    b1,y:(r6+20)
+        clr     a
+NEXT_POINTS:
+        move    a1,y:(r6+21)
+SILENT:
+        clr     a
+        rep     #32
+        move    a,y:(r7)+
+        rts
+
+PLAY:
+        bsr     MIX                     ; half of the playing wave
+        move    y:(r6+21),a
+        move    #>64,x0
+        eor     x0,a
+        move    a1,y:(r6+21)
+        ; The steps: 8 P, 8 P (1 + 0.03 DTUN^2).
+        bsr     SNAP                    ; P on the nearest semitone (0.7)
+        asl     #3,a,a
+        move    a1,n0
+        move    a1,x1                   ; 8 P
+        move    y:(r6+6),x0
+        mpy     x0,x0,a
+        move    a,x0
+        move    #>$03d70a,y0
+        mpy     x0,y0,a
+        move    a,y0
+        mpy     x1,y0,a
+        move    x1,b
+        add     b,a
+        move    a1,n1
+        move    y:(r6+6),a              ; DTUN 0: the second oscillator rides on the first
+        tst     a
+        bne     <TWO
+        move    y:(r6+11),x0
+        move    x0,y:(r6+12)
+TWO:
+        ; Low-pass coefficient 0.02 + 0.98 x CUT^2.
+        move    y:(r6+5),x0
+        mpy     x0,x0,a
+        move    a,x0
+        move    #>$7d70a4,y0
+        mpy     x0,y0,a
+        add     #>$028f5c,a
+        move    a,x1
+        move    y:(r6+9),y1             ; the envelope
+        move    y:(r6+11),r0
+        move    y:(r6+12),r1
+        move    y:(r6+16),r4
+        move    y:(r6+13),a
+        move    #>1408,x0
+        add     x0,a
+        move    a1,r2                   ; the playing wave
+        add     #1,a
+        move    a1,r3                   ; and one point on, round the wave
+        movec   #>127,m2
+        movec   #>127,m3
+OSC_LOOP:
+        do      #32,OSC_END
+        move    (r0)+n0
+        move    r0,b
+        lsr     #17,b                   ; the point, 0 ... 127
+        move    b1,n2
+        move    b1,n3
+        move    r0,a
+        lsl     #7,a
+        lsr     #1,a
+        move    a1,x0                   ; between it and the next, 0 ... 1
+        move    y:(r2+n2),b
+        move    y:(r3+n3),a
+        sub     b,a
+        move    a,y0
+        mac     x0,y0,b
+        move    b,n4
+        move    (r1)+n1
+        move    r1,b
+        lsr     #17,b                   ; the point, 0 ... 127
+        move    b1,n2
+        move    b1,n3
+        move    r1,a
+        lsl     #7,a
+        lsr     #1,a
+        move    a1,x0                   ; between it and the next, 0 ... 1
+        move    y:(r2+n2),b
+        move    y:(r3+n3),a
+        sub     b,a
+        move    a,y0
+        mac     x0,y0,b
+        move    n4,x0
+        add     x0,b                    ; the two oscillators
+        tfr     b,a
+        move    y:(r6+18),x0            ; no DC: a high-pass at 14 Hz
+        sub     x0,a
+        move    a,y0
+        asr     #9,a,a
+        add     x0,a
+        move    a,y:(r6+18)
+        move    y0,a
+        move    r4,b                    ; the low-pass
+        sub     b,a
+        move    a,x0
+        mpy     x0,x1,a
+        add     b,a
+        move    a1,r4
+        move    a,x0
+        mpy     x0,y1,a                 ; x the envelope
+        move    a,y:(r7)+
+OSC_END:
+        movec   #>$ffffff,m2
+        movec   #>$ffffff,m3
+        move    r0,y:(r6+11)
+        move    r1,y:(r6+12)
+        move    r4,y:(r6+16)
+        rts
+
+BINS:
+        dc      $000000
+        dc      $000000
+        dc      $000001
+        dc      $000002
+        dc      $000002
+        dc      $000003
+        dc      $000003
+        dc      $000004
+        dc      $000005
+        dc      $000005
+        dc      $000006
+        dc      $000006
+        dc      $000007
+        dc      $000007
+        dc      $000008
+        dc      $000008
+        dc      $000008
+        dc      $000009
+        dc      $000009
+        dc      $00000a
+        dc      $00000a
+        dc      $00000b
+        dc      $00000b
+        dc      $00000b
+NEXTS:
+        dc      $032060
+        dc      $034ff8
+        dc      $038264
+        dc      $03b7d0
+        dc      $03f069
+        dc      $042c60
+        dc      $046be7
+        dc      $04af36
+        dc      $04f685
+        dc      $054211
+        dc      $05921c
+        dc      $7fffff
+RATIOS:
+        dc      $400000
+        dc      $43ce3e
+        dc      $47d66b
+        dc      $4c1bf8
+        dc      $50a28c
+        dc      $556e04
+        dc      $5a827a
+        dc      $5fe443
+        dc      $6597fb
+        dc      $6ba27e
+        dc      $7208f8
+        dc      $78d0e0
+RECIPES:
+        dc      $0d0fbd                 ; VOX wave 0
+        dc      $4b352b
+        dc      $262851
+        dc      $7f694b
+        dc      $595336
+        dc      $1d1513
+        dc      $131212
+        dc      $111110
+        dc      $11141b
+        dc      $252c2a
+        dc      $211610
+        dc      $0e0d0d
+        dc      $0d0d0d
+        dc      $0c0c0c
+        dc      $0c0c0c
+        dc      $113422                 ; VOX wave 1
+        dc      $432f2b
+        dc      $4b7f70
+        dc      $351917
+        dc      $1e3347
+        dc      $442d18
+        dc      $111010
+        dc      $0f0f0f
+        dc      $111821
+        dc      $27261e
+        dc      $150f0d
+        dc      $0c0c0c
+        dc      $0b0b0b
+        dc      $0b0b0b
+        dc      $0b0a0a
+        dc      $0fae66                 ; VOX wave 2
+        dc      $3a4b7f
+        dc      $793d1a
+        dc      $151412
+        dc      $121116
+        dc      $263635
+        dc      $24140e
+        dc      $0d0d0e
+        dc      $141b21
+        dc      $211a12
+        dc      $0d0b0a
+        dc      $0a0a0a
+        dc      $090909
+        dc      $090909
+        dc      $090909
+        dc      $125625                 ; VOX wave 3
+        dc      $39557f
+        dc      $672e16
+        dc      $131211
+        dc      $100f0f
+        dc      $0e0e11
+        dc      $1c2b2e
+        dc      $21120c
+        dc      $0c0f16
+        dc      $1c1e1a
+        dc      $130d0a
+        dc      $090909
+        dc      $090908
+        dc      $080808
+        dc      $080808
+        dc      $14ae94                 ; VOX wave 4
+        dc      $3d617f
+        dc      $582414
+        dc      $121110
+        dc      $0f0f0e
+        dc      $0d0d0d
+        dc      $0c0c0e
+        dc      $162429
+        dc      $20130e
+        dc      $12181c
+        dc      $1a140e
+        dc      $0a0908
+        dc      $080808
+        dc      $080808
+        dc      $080807
+        dc      $0f6944                 ; VOX wave 5
+        dc      $3a4b7f
+        dc      $793d1a
+        dc      $151412
+        dc      $12131d
+        dc      $2f392f
+        dc      $1c100d
+        dc      $0d0c0c
+        dc      $0c0e13
+        dc      $1a201f
+        dc      $19110c
+        dc      $0a0a0a
+        dc      $090909
+        dc      $090909
+        dc      $090909
+        dc      $0e1198                 ; VOX wave 6
+        dc      $383461
+        dc      $7f5b45
+        dc      $504429
+        dc      $161110
+        dc      $0f0f0e
+        dc      $0e0d0d
+        dc      $0d0c0c
+        dc      $0d1219
+        dc      $1f201b
+        dc      $130d0b
+        dc      $0a0a0a
+        dc      $090909
+        dc      $090909
+        dc      $090909
+        dc      $0e64b8                 ; VOX wave 7
+        dc      $39507f
+        dc      $71454a
+        dc      $4d371e
+        dc      $12100f
+        dc      $0f0e0e
+        dc      $0d0d0c
+        dc      $0c0c0e
+        dc      $141b20
+        dc      $1e1810
+        dc      $0c0a0a
+        dc      $090909
+        dc      $090909
+        dc      $090908
+        dc      $080808
+        dc      $0fbf14                 ; VOX wave 8
+        dc      $46717f
+        dc      $503e4a
+        dc      $412815
+        dc      $100e0e
+        dc      $0d0d0c
+        dc      $0c0c0b
+        dc      $0c0f15
+        dc      $1c1e1a
+        dc      $130d0a
+        dc      $090909
+        dc      $090808
+        dc      $080808
+        dc      $080808
+        dc      $080707
+        dc      $0dbe16                 ; VOX wave 9
+        dc      $3e2c2f
+        dc      $5d7f5d
+        dc      $44524b
+        dc      $2f1912
+        dc      $111110
+        dc      $100f0f
+        dc      $0e0e10
+        dc      $151d24
+        dc      $251f16
+        dc      $0f0c0b
+        dc      $0b0b0b
+        dc      $0b0a0a
+        dc      $0a0a0a
+        dc      $0a0a0a
+        dc      $0d0fbd                 ; VOX wave 10
+        dc      $4b352b
+        dc      $262851
+        dc      $7f694b
+        dc      $595336
+        dc      $1d1513
+        dc      $131212
+        dc      $111110
+        dc      $11141b
+        dc      $252c2a
+        dc      $211610
+        dc      $0e0d0d
+        dc      $0d0d0d
+        dc      $0c0c0c
+        dc      $0c0c0c
+        dc      $0d97a3                 ; METAL wave 0
+        dc      $660081
+        dc      $6d0000
+        dc      $006100
+        dc      $9d1c00
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $139820                 ; METAL wave 1
+        dc      $690000
+        dc      $000000
+        dc      $000042
+        dc      $7f004e
+        dc      $590000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $0f58ad                 ; METAL wave 2
+        dc      $650000
+        dc      $000000
+        dc      $00009f
+        dc      $009200
+        dc      $000000
+        dc      $6e8100
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $0c92af                 ; METAL wave 3
+        dc      $660000
+        dc      $000000
+        dc      $000000
+        dc      $007e00
+        dc      $009081
+        dc      $5d5800
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $0e5058                 ; METAL wave 4
+        dc      $660000
+        dc      $000000
+        dc      $000000
+        dc      $000097
+        dc      $000069
+        dc      $000044
+        dc      $8d7f00
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $13357b                 ; METAL wave 5
+        dc      $6f0000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $320000
+        dc      $000068
+        dc      $7fdf00
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $0e95a9                 ; METAL wave 6
+        dc      $650000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $00005d
+        dc      $000000
+        dc      $768100
+        dc      $000000
+        dc      $005b00
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $0cec4d                 ; METAL wave 7
+        dc      $660000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $007586
+        dc      $00d600
+        dc      $810000
+        dc      $009f00
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $15f161                 ; METAL wave 8
+        dc      $530000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $2e0000
+        dc      $000000
+        dc      $007f00
+        dc      $000000
+        dc      $a5b600
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $127718                 ; METAL wave 9
+        dc      $4e0000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $00a300
+        dc      $000062
+        dc      $000000
+        dc      $460081
+        dc      $009e00
+        dc      $000000
+        dc      $0a4782                 ; METAL wave 10
+        dc      $700000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000069
+        dc      $908f00
+        dc      $7c0000
+        dc      $007900
+        dc      $000000
+        dc      $000000
+        dc      $008100
+        dc      $18f9d6                 ; ADDT wave 0
+        dc      $7f0049
+        dc      $003900
+        dc      $30002a
+        dc      $002600
+        dc      $230021
+        dc      $001f00
+        dc      $1d001c
+        dc      $001a00
+        dc      $190018
+        dc      $001800
+        dc      $170016
+        dc      $001500
+        dc      $150014
+        dc      $001400
+        dc      $17463e                 ; ADDT wave 1
+        dc      $7f5a00
+        dc      $400034
+        dc      $002d00
+        dc      $280025
+        dc      $002200
+        dc      $20001e
+        dc      $001c00
+        dc      $1b001a
+        dc      $001900
+        dc      $180017
+        dc      $001600
+        dc      $160015
+        dc      $001500
+        dc      $140014
+        dc      $1400c8                 ; ADDT wave 2
+        dc      $7f6456
+        dc      $004800
+        dc      $400000
+        dc      $003700
+        dc      $340000
+        dc      $002f00
+        dc      $2d0000
+        dc      $002a00
+        dc      $000000
+        dc      $002700
+        dc      $260000
+        dc      $000000
+        dc      $240000
+        dc      $002300
+        dc      $0b42a8                 ; ADDT wave 3
+        dc      $7f7f00
+        dc      $7f0000
+        dc      $007f00
+        dc      $000000
+        dc      $000000
+        dc      $7f0000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $007f00
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $1010b0                 ; ADDT wave 4
+        dc      $7f0072
+        dc      $007200
+        dc      $720000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $13f549                 ; ADDT wave 5
+        dc      $6a0004
+        dc      $1b567f
+        dc      $561b04
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $13f549                 ; ADDT wave 6
+        dc      $6a0000
+        dc      $000000
+        dc      $041b56
+        dc      $7f561b
+        dc      $040000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $13f549                 ; ADDT wave 7
+        dc      $6a0000
+        dc      $000000
+        dc      $000000
+        dc      $000004
+        dc      $1b567f
+        dc      $561b04
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $13f549                 ; ADDT wave 8
+        dc      $6a0000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000004
+        dc      $1b567f
+        dc      $561b04
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $13f549                 ; ADDT wave 9
+        dc      $6a0000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $041b56
+        dc      $7f561b
+        dc      $040000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $13b209                 ; ADDT wave 10
+        dc      $6a0000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000004
+        dc      $1b567f
+        dc      $561b04
+        dc      $000000
+        dc      $18eb4e                 ; LFSR wave 0
+        dc      $7f0049
+        dc      $003900
+        dc      $30002b
+        dc      $002700
+        dc      $240021
+        dc      $001f00
+        dc      $1e001c
+        dc      $001b00
+        dc      $1a0019
+        dc      $001900
+        dc      $180017
+        dc      $001700
+        dc      $160016
+        dc      $001600
+        dc      $145590                 ; LFSR wave 1
+        dc      $7f9549
+        dc      $0039c2
+        dc      $30002b
+        dc      $d02700
+        dc      $24d721
+        dc      $001fdc
+        dc      $1e001c
+        dc      $df1b00
+        dc      $1ae119
+        dc      $0019e3
+        dc      $180017
+        dc      $e5e900
+        dc      $16e6ea
+        dc      $0016e6
+        dc      $18eb4e                 ; LFSR wave 2
+        dc      $7f0049
+        dc      $003900
+        dc      $30002b
+        dc      $002700
+        dc      $240021
+        dc      $001f00
+        dc      $1e001c
+        dc      $001b00
+        dc      $1a0019
+        dc      $001900
+        dc      $180017
+        dc      $001700
+        dc      $160016
+        dc      $001600
+        dc      $0deb74                 ; LFSR wave 3
+        dc      $7f868e
+        dc      $67a8b9
+        dc      $30002b
+        dc      $c9c43c
+        dc      $c9d121
+        dc      $001fd7
+        dc      $d22f2c
+        dc      $da1b00
+        dc      $1addd9
+        dc      $2826df
+        dc      $180017
+        dc      $1fdc25
+        dc      $23e216
+        dc      $00161d
+        dc      $111df7                 ; LFSR wave 4
+        dc      $7fa38e
+        dc      $4ea8ca
+        dc      $30002b
+        dc      $d6c42d
+        dc      $37dd21
+        dc      $001fe1
+        dc      $d2242c
+        dc      $e31b00
+        dc      $e6e5d9
+        dc      $1f26e7
+        dc      $1800e9
+        dc      $e8dc1c
+        dc      $231716
+        dc      $00eaea
+        dc      $0b04a0                 ; LFSR wave 5
+        dc      $78837f
+        dc      $793e71
+        dc      $ab76b5
+        dc      $582a46
+        dc      $3ed0e1
+        dc      $001e2a
+        dc      $cdc9e1
+        dc      $3cd046
+        dc      $d2381c
+        dc      $2f2bde
+        dc      $e90016
+        dc      $20d8d5
+        dc      $e83027
+        dc      $39da2f
+        dc      $102071                 ; LFSR wave 6
+        dc      $798160
+        dc      $a341d1
+        dc      $4300c4
+        dc      $db2cca
+        dc      $2fd0e1
+        dc      $001e2b
+        dc      $27d520
+        dc      $e72600
+        dc      $dbe91d
+        dc      $db20de
+        dc      $e90016
+        dc      $211edf
+        dc      $1aec1f
+        dc      $00e2ec
+        dc      $0c7b47                 ; LFSR wave 7
+        dc      $74a93b
+        dc      $9241c8
+        dc      $1f7fac
+        dc      $aca057
+        dc      $e0afc2
+        dc      $68c648
+        dc      $e5bcba
+        dc      $3aca4b
+        dc      $11e41d
+        dc      $d51418
+        dc      $1600eb
+        dc      $eaeed9
+        dc      $1ae8f2
+        dc      $3e2bd3
+        dc      $0ae279                 ; LFSR wave 8
+        dc      $7f414e
+        dc      $4e9ac3
+        dc      $56557a
+        dc      $9a8846
+        dc      $3eb137
+        dc      $5433ba
+        dc      $cd37a8
+        dc      $bab2ce
+        dc      $2fe2d2
+        dc      $1f1aee
+        dc      $180017
+        dc      $11181c
+        dc      $d8e627
+        dc      $293eca
+        dc      $090637                 ; LFSR wave 9
+        dc      $605e7f
+        dc      $4e6cd2
+        dc      $74a8ac
+        dc      $93435c
+        dc      $a4385a
+        dc      $605f9f
+        dc      $b3c944
+        dc      $b759a1
+        dc      $d4c4be
+        dc      $68594e
+        dc      $a64f58
+        dc      $b6535e
+        dc      $3b33db
+        dc      $4eb938
+        dc      $0622ab                 ; LFSR wave 10
+        dc      $9e665f
+        dc      $6863a0
+        dc      $65a169
+        dc      $68645e
+        dc      $9b645c
+        dc      $516294
+        dc      $ad6fa0
+        dc      $b17460
+        dc      $614fb7
+        dc      $91984d
+        dc      $89a0b2
+        dc      $646d5b
+        dc      $2e81a1
+        dc      $bb5772
+        dc      $18eb4e                 ; CHIP wave 0
+        dc      $7f0049
+        dc      $003900
+        dc      $30002b
+        dc      $002700
+        dc      $240021
+        dc      $001f00
+        dc      $1e001c
+        dc      $001b00
+        dc      $1a0019
+        dc      $001900
+        dc      $180017
+        dc      $001700
+        dc      $160016
+        dc      $001600
+        dc      $17c166                 ; CHIP wave 1
+        dc      $7f4f2f
+        dc      $42252d
+        dc      $30002b
+        dc      $231926
+        dc      $171e21
+        dc      $001f1b
+        dc      $ed1e12
+        dc      $181b00
+        dc      $1a17f0
+        dc      $1a1015
+        dc      $180017
+        dc      $14f118
+        dc      $0eed16
+        dc      $001613
+        dc      $145590                 ; CHIP wave 2
+        dc      $7f6b49
+        dc      $00393e
+        dc      $30002b
+        dc      $302700
+        dc      $242921
+        dc      $001f24
+        dc      $1e001c
+        dc      $211b00
+        dc      $1a1f19
+        dc      $00191d
+        dc      $1800e9
+        dc      $1b1700
+        dc      $ea1a16
+        dc      $00ea1a
+        dc      $0dc744                 ; CHIP wave 3
+        dc      $7f7a72
+        dc      $675847
+        dc      $30002b
+        dc      $373c3c
+        dc      $372f21
+        dc      $00e129
+        dc      $2e2f2c
+        dc      $261b00
+        dc      $e62327
+        dc      $282621
+        dc      $1800e9
+        dc      $e12425
+        dc      $231e16
+        dc      $00eae3
+        dc      $1b5b0f                 ; CHIP wave 4
+        dc      $7f03d4
+        dc      $031803
+        dc      $ec030d
+        dc      $03f303
+        dc      $0803f6
+        dc      $030603
+        dc      $f80305
+        dc      $03f903
+        dc      $0403fa
+        dc      $030303
+        dc      $fa0303
+        dc      $03fb03
+        dc      $0303fb
+        dc      $030303
+        dc      $1b5af4                 ; CHIP wave 5
+        dc      $7f04d4
+        dc      $0418fc
+        dc      $ec040d
+        dc      $04f304
+        dc      $0904f6
+        dc      $040704
+        dc      $f8fc05
+        dc      $04f904
+        dc      $05fcfa
+        dc      $fc05fc
+        dc      $fb0404
+        dc      $fcfcfc
+        dc      $05fcfd
+        dc      $040504
+        dc      $1b4b50                 ; CHIP wave 6
+        dc      $7ffad4
+        dc      $fa1cfa
+        dc      $ea060a
+        dc      $faf306
+        dc      $0efaf5
+        dc      $060406
+        dc      $f7060e
+        dc      $06fc06
+        dc      $0506f5
+        dc      $0617fa
+        dc      $1706f0
+        dc      $060f06
+        dc      $f106f5
+        dc      $06fa06
+        dc      $1b0d63                 ; CHIP wave 7
+        dc      $7f09d2
+        dc      $091c09
+        dc      $e90916
+        dc      $09ecf7
+        dc      $25091f
+        dc      $09e909
+        dc      $0d09f2
+        dc      $090ff7
+        dc      $f5091b
+        dc      $0914f7
+        dc      $ec0909
+        dc      $f7f509
+        dc      $0cf7f8
+        dc      $f71709
+        dc      $158756                 ; CHIP wave 8
+        dc      $7f5a49
+        dc      $413934
+        dc      $302e2a
+        dc      $282725
+        dc      $242222
+        dc      $211f1e
+        dc      $1e1d1c
+        dc      $1c1c1b
+        dc      $1a191b
+        dc      $191918
+        dc      $201818
+        dc      $171517
+        dc      $171615
+        dc      $161615
+        dc      $157981                 ; CHIP wave 9
+        dc      $7f5a49
+        dc      $403934
+        dc      $312f2a
+        dc      $292725
+        dc      $24212e
+        dc      $211f1e
+        dc      $1e1d1d
+        dc      $1a191b
+        dc      $1a1a1a
+        dc      $181aec
+        dc      $171818
+        dc      $171816
+        dc      $181916
+        dc      $161615
+        dc      $1520b1                 ; CHIP wave 10
+        dc      $7f5a4a
+        dc      $403a34
+        dc      $442d29
+        dc      $282623
+        dc      $24ee22
+        dc      $22201f
+        dc      $201d27
+        dc      $1b1a19
+        dc      $1a181a
+        dc      $ed191a
+        dc      $191819
+        dc      $171e16
+        dc      $161516
+        dc      $1417ed
+        dc      $1a1424                 ; ODSA wave 0
+        dc      $7f3b40
+        dc      $1c161e
+        dc      $0f0d13
+        dc      $0a090e
+        dc      $08070b
+        dc      $060609
+        dc      $050508
+        dc      $040407
+        dc      $040406
+        dc      $030305
+        dc      $030305
+        dc      $030304
+        dc      $020204
+        dc      $020204
+        dc      $16f40e                 ; ODSA wave 1
+        dc      $7f475e
+        dc      $331425
+        dc      $260f0f
+        dc      $1b1208
+        dc      $111308
+        dc      $09100b
+        dc      $050b0c
+        dc      $05060b
+        dc      $080408
+        dc      $090405
+        dc      $090603
+        dc      $060703
+        dc      $040705
+        dc      $020506
+        dc      $12dacd                 ; ODSA wave 2
+        dc      $7f5577
+        dc      $491c1e
+        dc      $362610
+        dc      $13231a
+        dc      $0b0e1a
+        dc      $14090b
+        dc      $151007
+        dc      $09120e
+        dc      $06080f
+        dc      $0c0507
+        dc      $0d0a05
+        dc      $060c09
+        dc      $04050b
+        dc      $080405
+        dc      $11d18e                 ; ODSA wave 3
+        dc      $7b5b7f
+        dc      $51201b
+        dc      $30381b
+        dc      $111527
+        dc      $1d0d0c
+        dc      $171d0f
+        dc      $0a0d18
+        dc      $130908
+        dc      $10140a
+        dc      $070912
+        dc      $0e0606
+        dc      $0c1008
+        dc      $05070e
+        dc      $0b0505
+        dc      $12d965                 ; ODSA wave 4
+        dc      $6e617f
+        dc      $4e211b
+        dc      $243b29
+        dc      $131118
+        dc      $281d0e
+        dc      $0d121f
+        dc      $170b0a
+        dc      $0f1a13
+        dc      $09090d
+        dc      $161108
+        dc      $080b14
+        dc      $0f0707
+        dc      $0a120d
+        dc      $060609
+        dc      $12c3f4                 ; ODSA wave 5
+        dc      $646e7f
+        dc      $46211c
+        dc      $1f3936
+        dc      $191212
+        dc      $1e2b1c
+        dc      $0f0e10
+        dc      $1f1f0f
+        dc      $0b0b13
+        dc      $1d130a
+        dc      $0a0b17
+        dc      $170b09
+        dc      $090f16
+        dc      $0f0808
+        dc      $091212
+        dc      $11ce04                 ; ODSA wave 6
+        dc      $627f7a
+        dc      $3a211d
+        dc      $1d363d
+        dc      $211413
+        dc      $14262d
+        dc      $190f0f
+        dc      $101e24
+        dc      $140d0c
+        dc      $0d1a1f
+        dc      $110b0b
+        dc      $0c171b
+        dc      $100a0a
+        dc      $0a1419
+        dc      $0e0909
+        dc      $12fd2c                 ; ODSA wave 7
+        dc      $647f5f
+        dc      $2a1e1b
+        dc      $1b2f3c
+        dc      $251413
+        dc      $12182b
+        dc      $26130f
+        dc      $0e0f1c
+        dc      $25170d
+        dc      $0c0c11
+        dc      $1f1c0e
+        dc      $0b0b0c
+        dc      $161d12
+        dc      $0a0a0a
+        dc      $0e1917
+        dc      $101e4f                 ; ODSA wave 8
+        dc      $7e7f48
+        dc      $231e1c
+        dc      $1c3040
+        dc      $291614
+        dc      $131424
+        dc      $312012
+        dc      $101011
+        dc      $1e291c
+        dc      $0f0e0e
+        dc      $0f1b25
+        dc      $190d0d
+        dc      $0c0d18
+        dc      $21160c
+        dc      $0c0b0c
+        dc      $1527d4                 ; ODSA wave 9
+        dc      $7f5d2b
+        dc      $1d1b19
+        dc      $1a2e3b
+        dc      $261513
+        dc      $12121a
+        dc      $2c2916
+        dc      $10100f
+        dc      $111f28
+        dc      $1b0f0e
+        dc      $0e0e14
+        dc      $222011
+        dc      $0d0d0d
+        dc      $0e1922
+        dc      $170d0c
+        dc      $155a94                 ; ODSA wave 10
+        dc      $7f4323
+        dc      $1f1d1b
+        dc      $1f3842
+        dc      $291816
+        dc      $161519
+        dc      $2d3622
+        dc      $141313
+        dc      $121628
+        dc      $301f12
+        dc      $111111
+        dc      $14252c
+        dc      $1c1110
+        dc      $101013
+        dc      $222a1b
+        dc      $1b62aa                 ; VRBS wave 0
+        dc      $7f002c
+        dc      $000800
+        dc      $010000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $192755                 ; VRBS wave 1
+        dc      $7f0055
+        dc      $001a00
+        dc      $050001
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $1a6743                 ; VRBS wave 2
+        dc      $da007f
+        dc      $004400
+        dc      $170006
+        dc      $000100
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $116a79                 ; VRBS wave 3
+        dc      $81006e
+        dc      $007b00
+        dc      $400017
+        dc      $000600
+        dc      $010000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $1012f6                 ; VRBS wave 4
+        dc      $97007a
+        dc      $009600
+        dc      $8100b3
+        dc      $00de00
+        dc      $f400fd
+        dc      $00ff00
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $101684                 ; VRBS wave 5
+        dc      $a0006d
+        dc      $009000
+        dc      $20007f
+        dc      $006600
+        dc      $3a001a
+        dc      $000a00
+        dc      $030001
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $0ea7d4                 ; VRBS wave 6
+        dc      $93006b
+        dc      $00a500
+        dc      $de0070
+        dc      $00af00
+        dc      $81009b
+        dc      $00c300
+        dc      $e200f3
+        dc      $00fb00
+        dc      $fe0000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $0c691f                 ; VRBS wave 7
+        dc      $a30065
+        dc      $009200
+        dc      $6b00be
+        dc      $00a500
+        dc      $720041
+        dc      $008900
+        dc      $8100a1
+        dc      $00c600
+        dc      $e200f2
+        dc      $00fa00
+        dc      $fe00ff
+        dc      $000000
+        dc      $000000
+        dc      $000000
+        dc      $156e99                 ; VRBS wave 8
+        dc      $815ab6
+        dc      $3fc734
+        dc      $cf2dd4
+        dc      $28d824
+        dc      $da21dc
+        dc      $1fdd1d
+        dc      $df1be0
+        dc      $1ae018
+        dc      $e117e1
+        dc      $16e215
+        dc      $e214e2
+        dc      $13e312
+        dc      $e311e3
+        dc      $10e30f
+        dc      $159618                 ; VRBS wave 9
+        dc      $81a6b7
+        dc      $c0c7cc
+        dc      $d0d3d5
+        dc      $d8d9db
+        dc      $dcdedf
+        dc      $e0e1e2
+        dc      $e2e3e4
+        dc      $e4e5e5
+        dc      $e6e6e7
+        dc      $e7e7e8
+        dc      $e8e8e9
+        dc      $e9e9e9
+        dc      $eaeaea
+        dc      $eaeaeb
+        dc      $13e69a                 ; VRBS wave 10
+        dc      $a681cc
+        dc      $a6d8b7
+        dc      $dec0e2
+        dc      $c7e5cc
+        dc      $e7d0e9
+        dc      $d3ead5
+        dc      $ebd7ec
+        dc      $d9edda
+        dc      $eddcee
+        dc      $ddefde
+        dc      $efdfef
+        dc      $dff0e0
+        dc      $f0e1f0
+        dc      $e1f1e2
+        dc      $1b2ce2                 ; LQ-P wave 0
+        dc      $7f1434
+        dc      $0e160e
+        dc      $0d0b09
+        dc      $080707
+        dc      $060605
+        dc      $050504
+        dc      $040404
+        dc      $040303
+        dc      $030303
+        dc      $030303
+        dc      $030302
+        dc      $020202
+        dc      $020202
+        dc      $020202
+        dc      $1a5818                 ; LQ-P wave 1
+        dc      $7fe644
+        dc      $142711
+        dc      $171211
+        dc      $0f0d0c
+        dc      $0b0a09
+        dc      $090808
+        dc      $070706
+        dc      $060606
+        dc      $050505
+        dc      $050505
+        dc      $040404
+        dc      $040404
+        dc      $040404
+        dc      $040403
+        dc      $18cda0                 ; LQ-P wave 2
+        dc      $7fea52
+        dc      $dc38e8
+        dc      $28131c
+        dc      $151513
+        dc      $12110f
+        dc      $0e0d0d
+        dc      $0c0b0a
+        dc      $0a0909
+        dc      $090808
+        dc      $080707
+        dc      $070706
+        dc      $060606
+        dc      $060606
+        dc      $050505
+        dc      $158a36                 ; LQ-P wave 3
+        dc      $7f2d63
+        dc      $d947c8
+        dc      $40e130
+        dc      $16261a
+        dc      $1e1919
+        dc      $161514
+        dc      $131211
+        dc      $100f0f
+        dc      $0e0d0d
+        dc      $0c0c0b
+        dc      $0b0b0a
+        dc      $0a0a09
+        dc      $090909
+        dc      $080808
+        dc      $0d2c34                 ; LQ-P wave 4
+        dc      $7f667f
+        dc      $ba4ea4
+        dc      $64bc4d
+        dc      $c64727
+        dc      $3b222e
+        dc      $20261f
+        dc      $201d1d
+        dc      $1b1a19
+        dc      $181716
+        dc      $161514
+        dc      $131312
+        dc      $111110
+        dc      $100f0f
+        dc      $0f0e0e
+        dc      $0cc7c6                 ; LQ-P wave 5
+        dc      $347365
+        dc      $6d3556
+        dc      $7fa342
+        dc      $9764bb
+        dc      $552f48
+        dc      $284023
+        dc      $301d27
+        dc      $1d221d
+        dc      $1f1d1e
+        dc      $1d1c1b
+        dc      $1b1a19
+        dc      $181717
+        dc      $161515
+        dc      $141413
+        dc      $0b571c                 ; LQ-P wave 6
+        dc      $8c81b4
+        dc      $67cc71
+        dc      $7ba619
+        dc      $9964b6
+        dc      $47af58
+        dc      $465320
+        dc      $3f1e3d
+        dc      $1f29ed
+        dc      $21101f
+        dc      $141e19
+        dc      $1e1b1d
+        dc      $1b1b1a
+        dc      $191817
+        dc      $171615
+        dc      $09f9c0                 ; LQ-P wave 7
+        dc      $8d9ea1
+        dc      $418a75
+        dc      $505bdc
+        dc      $637f95
+        dc      $309e60
+        dc      $cc4dbb
+        dc      $554e5a
+        dc      $173e20
+        dc      $45d627
+        dc      $dd21ec
+        dc      $1feb22
+        dc      $1c251c
+        dc      $221c21
+        dc      $1d1e1b
+        dc      $0f2846                 ; LQ-P wave 8
+        dc      $ba4949
+        dc      $c881a3
+        dc      $ce4ec5
+        dc      $4c3ecb
+        dc      $2eab59
+        dc      $b02aba
+        dc      $47ee40
+        dc      $293e3e
+        dc      $47172e
+        dc      $2740d4
+        dc      $1cdc21
+        dc      $e616e3
+        dc      $1f1d22
+        dc      $141f18
+        dc      $0aba2c                 ; LQ-P wave 9
+        dc      $38394b
+        dc      $778140
+        dc      $beb18f
+        dc      $9c5161
+        dc      $b8574d
+        dc      $d21e9f
+        dc      $4c9f3b
+        dc      $a54938
+        dc      $493b44
+        dc      $464730
+        dc      $2c3c55
+        dc      $c429c7
+        dc      $3dcc1f
+        dc      $d22fe0
+        dc      $0c3192                 ; LQ-P wave 10
+        dc      $66ba62
+        dc      $3a8147
+        dc      $ae579c
+        dc      $c8b4cd
+        dc      $e22b39
+        dc      $0db34b
+        dc      $4542cf
+        dc      $e049c9
+        dc      $2ca930
+        dc      $b03541
+        dc      $14473e
+        dc      $44e03e
+        dc      $3fccea
+        dc      $c540bf
+        endsec

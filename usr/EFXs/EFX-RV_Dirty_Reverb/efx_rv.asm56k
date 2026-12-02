@@ -1,0 +1,439 @@
+; EFX-RV: REVERB SUJA, a small dirty reverb on the four tracks before it (2026-11-12).
+;
+; Knobs 1...4 are the levels of the track four, three, two and one back, left
+; to right as on the unit, named L4 L3 L2 L1 (L1 = the track just before, as
+; TRK 1BK on the other EFX; v0.6, 2026-11-24: names only; v0.7, 2026-12-01:
+; the same sound with fewer cycles, block constants kept in N0 N5 N6 R4). Their mix
+; is taken once every D samples (SIZE: D = 4 ... 8) into four damped combs and
+; two allpasses kept in the track's own memory, so a bigger SIZE is a bigger
+; and darker room: at D = 4 nothing above 5.5 kHz is left, at D = 8 nothing
+; above 2.7 kHz. DIRT drives the input into the rings, which clip. The output
+; is the reverb alone: the tracks before keep playing dry.
+;
+; Y:(r6+1...4) L4...L1  levels of four, three, two, one track back, Q23
+; Y:(r6+5) SIZE  0...127: D = 4, 5, 6, 7, 8
+; Y:(r6+6) DEC   comb feedback 0.55 ... 0.97
+; Y:(r6+7) TONE  bipolar (v0.5): 0 dark ... 64 open ... 127 the lows cut in the rings (high-pass to ~350 Hz)
+;                0...64: 1 - damping = 0.85 + 0.30 TONE (0.4's range in half the knob: new = old / 2)
+; v0.4 (2026-11-14): the in-ring damping of v0.2 back, gentler: v0.2 (0.3 + 0.7 TONE) ate a bright source in a few
+; laps at the reduced rate; the unit was never faulty (RX round 6, gen/gen_rx6.py).
+; Y:(r6+8) DIRT  input drive
+; Y:(r6+9) first word of the memory   Y:(r6+10) words still to clear   Y:(r6+11) where
+; Y:(r6+12) samples to the next round Y:(r6+13) D   Y:(r6+14) 1 / D
+; Y:(r6+15) the input, averaged       Y:(r6+16) the input of this round
+; Y:(r6+17) the output of this round  Y:(r6+18) the output, smoothed
+; Y:(r6+19) comb feedback  Y:(r6+20) 1 - damping
+; Y:(r6+21...26) ring positions  Y:(r6+27...32) ring starts  Y:(r6+33...38) ring ends
+; Y:(r6+39...42) comb damping filters  Y:(r6+43) input gain
+; Y:(r6+44...47) high-pass states (one per comb)  Y:(r6+48) its coefficient, 0 = off
+
+        section EFX_RV
+
+INIT:
+        movec   #>$ffffff,m6
+        move    r1,a                    ; the track number, 0...15
+        move    a1,x0
+        asl     a
+        add     x0,a
+        asl     #9,a,a                  ; 1,536 x track
+TRACK_MEMORY:
+        move    #>$000000,x0            ; symbol 6: track 1's first word
+        add     x0,a
+        move    a1,y:(r6+9)
+        move    a1,y:(r6+11)
+        move    a1,x0
+        move    #>0,b
+        add     x0,b
+        move    b1,y:(r6+21)
+        move    b1,y:(r6+27)
+        move    #>347,b
+        add     x0,b
+        move    b1,y:(r6+33)
+        move    a1,x0
+        move    #>347,b
+        add     x0,b
+        move    b1,y:(r6+22)
+        move    b1,y:(r6+28)
+        move    #>658,b
+        add     x0,b
+        move    b1,y:(r6+34)
+        move    a1,x0
+        move    #>658,b
+        add     x0,b
+        move    b1,y:(r6+23)
+        move    b1,y:(r6+29)
+        move    #>941,b
+        add     x0,b
+        move    b1,y:(r6+35)
+        move    a1,x0
+        move    #>941,b
+        add     x0,b
+        move    b1,y:(r6+24)
+        move    b1,y:(r6+30)
+        move    #>1204,b
+        add     x0,b
+        move    b1,y:(r6+36)
+        move    a1,x0
+        move    #>1204,b
+        add     x0,b
+        move    b1,y:(r6+25)
+        move    b1,y:(r6+31)
+        move    #>1313,b
+        add     x0,b
+        move    b1,y:(r6+37)
+        move    a1,x0
+        move    #>1313,b
+        add     x0,b
+        move    b1,y:(r6+26)
+        move    b1,y:(r6+32)
+        move    #>1354,b
+        add     x0,b
+        move    b1,y:(r6+38)
+        move    #>1536,x0
+        move    x0,y:(r6+10)            ; the memory is not cleared for us
+        clr     a
+        move    a,y:(r6+15)
+        move    a,y:(r6+16)
+        move    a,y:(r6+17)
+        move    a,y:(r6+18)
+        move    a,y:(r6+39)
+        move    a,y:(r6+40)
+        move    a,y:(r6+41)
+        move    a,y:(r6+42)
+        move    a,y:(r6+44)
+        move    a,y:(r6+45)
+        move    a,y:(r6+46)
+        move    a,y:(r6+47)
+        move    a,y:(r6+48)
+        move    #>1,x0
+        move    x0,y:(r6+12)
+        move    #>4,x0
+        move    x0,y:(r6+13)
+        rts
+
+TRIG:
+        rts
+
+; One round at the reduced rate: four combs into two allpasses.
+ROUND:
+        move    y:(r6+16),n7            ; the input of this round (0.7: read once)
+        clr     b
+        move    y:(r6+21),r0
+        move    y:(r6+39),y1            ; its damping filter
+        move    y:(r0),x0               ; comb 0, one round ago
+        add     x0,b    x0,a
+        sub     y1,a    n0,y0           ; 1 - damping
+        move    a,x1
+        mpy     x1,y0,a
+        add     y1,a    n5,y0           ; decay
+        move    a,y:(r6+39)
+        move    a,x1
+        mpy     x1,y0,a n7,x1           ; the input
+        add     x1,a
+        move    a,x1                    ; high-pass: h += c (x - h), out x - h
+        move    y:(r6+44),y1
+        sub     y1,a    n6,y0
+        move    a,x0
+        mpy     x0,y0,a
+        add     y1,a
+        move    a,y:(r6+44)
+        tfr     x1,a    a,y1
+        sub     y1,a
+        move    a,y:(r0)+
+        move    r0,a
+        move    y:(r6+33),x0
+        cmp     x0,a
+        bne     <W0
+        move    y:(r6+27),r0
+W0:
+        move    r0,y:(r6+21)
+        move    y:(r6+22),r0
+        move    y:(r6+40),y1            ; its damping filter
+        move    y:(r0),x0               ; comb 1, one round ago
+        add     x0,b    x0,a
+        sub     y1,a    n0,y0           ; 1 - damping
+        move    a,x1
+        mpy     x1,y0,a
+        add     y1,a    n5,y0           ; decay
+        move    a,y:(r6+40)
+        move    a,x1
+        mpy     x1,y0,a n7,x1           ; the input
+        add     x1,a
+        move    a,x1                    ; high-pass: h += c (x - h), out x - h
+        move    y:(r6+45),y1
+        sub     y1,a    n6,y0
+        move    a,x0
+        mpy     x0,y0,a
+        add     y1,a
+        move    a,y:(r6+45)
+        tfr     x1,a    a,y1
+        sub     y1,a
+        move    a,y:(r0)+
+        move    r0,a
+        move    y:(r6+34),x0
+        cmp     x0,a
+        bne     <W1
+        move    y:(r6+28),r0
+W1:
+        move    r0,y:(r6+22)
+        move    y:(r6+23),r0
+        move    y:(r6+41),y1            ; its damping filter
+        move    y:(r0),x0               ; comb 2, one round ago
+        add     x0,b    x0,a
+        sub     y1,a    n0,y0           ; 1 - damping
+        move    a,x1
+        mpy     x1,y0,a
+        add     y1,a    n5,y0           ; decay
+        move    a,y:(r6+41)
+        move    a,x1
+        mpy     x1,y0,a n7,x1           ; the input
+        add     x1,a
+        move    a,x1                    ; high-pass: h += c (x - h), out x - h
+        move    y:(r6+46),y1
+        sub     y1,a    n6,y0
+        move    a,x0
+        mpy     x0,y0,a
+        add     y1,a
+        move    a,y:(r6+46)
+        tfr     x1,a    a,y1
+        sub     y1,a
+        move    a,y:(r0)+
+        move    r0,a
+        move    y:(r6+35),x0
+        cmp     x0,a
+        bne     <W2
+        move    y:(r6+29),r0
+W2:
+        move    r0,y:(r6+23)
+        move    y:(r6+24),r0
+        move    y:(r6+42),y1            ; its damping filter
+        move    y:(r0),x0               ; comb 3, one round ago
+        add     x0,b    x0,a
+        sub     y1,a    n0,y0           ; 1 - damping
+        move    a,x1
+        mpy     x1,y0,a
+        add     y1,a    n5,y0           ; decay
+        move    a,y:(r6+42)
+        move    a,x1
+        mpy     x1,y0,a n7,x1           ; the input
+        add     x1,a
+        move    a,x1                    ; high-pass: h += c (x - h), out x - h
+        move    y:(r6+47),y1
+        sub     y1,a    n6,y0
+        move    a,x0
+        mpy     x0,y0,a
+        add     y1,a
+        move    a,y:(r6+47)
+        tfr     x1,a    a,y1
+        sub     y1,a
+        move    a,y:(r0)+
+        move    r0,a
+        move    y:(r6+36),x0
+        cmp     x0,a
+        bne     <W3
+        move    y:(r6+30),r0
+W3:
+        move    r0,y:(r6+24)
+        asr     #2,b,b
+        move    y:(r6+25),r0
+        move    b,x1                    ; into allpass 1
+        move    y:(r0),x0
+        tfr     x0,b    x0,a
+        sub     x1,b
+        asr     a
+        add     x1,a
+        move    a,y:(r0)+
+        move    r0,a
+        move    y:(r6+37),x0
+        cmp     x0,a
+        bne     <W4
+        move    y:(r6+31),r0
+W4:
+        move    r0,y:(r6+25)
+        move    y:(r6+26),r0
+        move    b,x1                    ; into allpass 2
+        move    y:(r0),x0
+        tfr     x0,b    x0,a
+        sub     x1,b
+        asr     a
+        add     x1,a
+        move    a,y:(r0)+
+        move    r0,a
+        move    y:(r6+38),x0
+        cmp     x0,a
+        bne     <W5
+        move    y:(r6+32),r0
+W5:
+        move    r0,y:(r6+26)
+        move    b,y:(r6+17)
+        rts
+
+RENDER:
+        movec   #>$ffffff,m6
+        movec   #>$ffffff,m0
+        ; After INIT the memory is cleared, 512 words a block, in silence.
+        move    y:(r6+10),a
+        tst     a
+        ble     <READY
+        sub     #>512,a
+        move    a1,y:(r6+10)
+        move    y:(r6+11),r0
+        clr     a
+CLEAR_LOOP:
+        do      #512,CLEAR_END
+        move    a,y:(r0)+
+        nop
+CLEAR_END:
+        move    r0,y:(r6+11)
+        rep     #32
+        move    a,y:(r7)+
+        rts
+READY:
+        ; D from SIZE, and 1 / D.
+        move    y:(r6+5),x0
+        move    #>327680,y0             ; 5 / 128
+        mpy     x0,y0,b
+        move    b1,b
+        add     #4,b
+        move    b1,y:(r6+13)
+        move    #>$200000,a
+        move    #>$19999a,x0
+        move    #>5,y0
+        cmp     y0,b
+        teq     x0,a
+        move    #>$155555,x0
+        move    #>6,y0
+        cmp     y0,b
+        teq     x0,a
+        move    #>$124925,x0
+        move    #>7,y0
+        cmp     y0,b
+        teq     x0,a
+        move    #>$100000,x0
+        move    #>8,y0
+        cmp     y0,b
+        teq     x0,a
+        move    a,y:(r6+14)
+        ; Comb feedback 0.55 + 0.42 x DEC; TONE bipolar (v0.5).
+        move    y:(r6+6),x0
+        move    #>$35c28f,y0
+        mpy     x0,y0,a
+        add     #>$466666,a
+        move    a,y:(r6+19)
+        ; 1 - damping = 0.85 + 0.30 x min(TONE, 64)
+        move    y:(r6+7),a
+        move    #>$400000,y0
+        cmp     y0,a
+        tgt     y0,a
+        move    a,x0
+        move    #>$266666,y0
+        mpy     x0,y0,a
+        add     #>$6ccccd,a
+        move    a,y:(r6+20)             ; 64 reaches 1.0: the move limits it
+        ; high-pass coefficient = 2 (TONE - 64) x CMAX(D), 0 below; ~350 Hz at 127 at every SIZE
+        clr     b                       ; before the sub: clr sets the flags
+        move    y:(r6+7),a
+        sub     #>$400000,a
+        tlt     b,a
+        asl     a
+        move    a,x0
+        move    y:(r6+13),b             ; D
+        move    #>$178390,y0
+        move    y0,a
+        move    #>5,x1
+        cmp     x1,b
+        move    #>$1cb201,x1
+        teq     x1,a
+        move    #>6,x1
+        cmp     x1,b
+        move    #>$219fed,x1
+        teq     x1,a
+        move    #>7,x1
+        cmp     x1,b
+        move    #>$265076,x1
+        teq     x1,a
+        move    #>8,x1
+        cmp     x1,b
+        move    #>$2ac699,x1
+        teq     x1,a
+        move    a,y0
+        mpy     x0,y0,a
+        move    a,y:(r6+48)
+        tst     a
+        bne     <HP_ON
+        clr     a                       ; off: no frozen offset left in the rings
+        move    a,y:(r6+44)
+        move    a,y:(r6+45)
+        move    a,y:(r6+46)
+        move    a,y:(r6+47)
+HP_ON:
+        ; Input gain 0.25 + 1.75 x DIRT^2, kept as a quarter.
+        move    y:(r6+8),x0
+        mpy     x0,x0,a
+        move    a,x0
+        move    #>$380000,y0
+        mpy     x0,y0,a
+        add     #>$080000,a
+        move    a,y:(r6+43)
+        ; The four tracks before.
+        move    y:$7f0,r4               ; this track's descriptor
+        nop
+        move    y:(r4+1),r1             ; one back
+        move    y:(r4+2),r2             ; two back
+        move    y:(r4+3),r3             ; three back
+        move    r7,r5                   ; four back is still in this buffer
+        movec   #>$1f,m5
+        move    y:(r6+4),n1             ; L1: the track just before
+        move    y:(r6+3),n2
+        move    y:(r6+2),n3
+        move    y:(r6+1),n4             ; L4: four tracks back
+        move    y:(r6+20),n0            ; 0.7: the block constants in registers (ROUND and the loop below)
+        move    y:(r6+19),n5
+        move    y:(r6+48),n6
+        move    y:(r6+14),r4            ; 1 / D (r4 is free once the descriptor is read)
+
+BLOCK_LOOP:
+        do      #32,SAMPLE_END
+        move    n1,x0
+        move    y:(r1)+,y0
+        mpy     x0,y0,a n2,x0
+        move    y:(r2)+,y0
+        mac     x0,y0,a n3,x0
+        move    y:(r3)+,y0
+        mac     x0,y0,a n4,x0
+        move    y:(r5)+,y0
+        mac     x0,y0,a
+        asr     #2,a,a                  ; a quarter, then averaged over about D samples
+        move    y:(r6+15),b
+        sub     b,a     r4,y0
+        move    a,x0
+        mpy     x0,y0,a
+        add     b,a
+        move    a,y:(r6+15)
+        move    y:(r6+12),b
+        sub     #1,b
+        move    b1,y:(r6+12)
+        bgt     <NO_ROUND
+        move    a,x0                    ; x the input gain x 4
+        move    y:(r6+43),y0
+        mpy     x0,y0,a
+        asl     #2,a,a
+        move    a,y:(r6+16)
+        bsr     ROUND
+        move    y:(r6+13),x0
+        move    x0,y:(r6+12)
+NO_ROUND:
+        move    y:(r6+18),b             ; the output moves to this round's
+        move    y:(r6+17),a             ; over about D samples
+        sub     b,a     r4,y0
+        move    a,x0
+        mpy     x0,y0,a
+        add     b,a
+        move    a,y:(r6+18)
+        asl     #3,a,a                  ; the move below clips
+        move    a,y:(r7)+
+SAMPLE_END:
+        movec   #>$ffffff,m5
+        rts
+
+        endsec

@@ -1,0 +1,162 @@
+{
+ "id": "pt.rafa.usr.drv-ns",
+ "display_name": "NOISE RISER",
+ "category": "DRV",
+ "short_label": "NS",
+ "retrigger": "continuous",
+ "machine_version": "0.2",
+ "params": [
+  {
+   "name": "MODE",
+   "default": 0,
+   "transform": "index",
+   "value_text": [
+    {
+     "min": 0,
+     "max": 31,
+     "text": "RISE"
+    },
+    {
+     "min": 32,
+     "max": 63,
+     "text": "FALL"
+    },
+    {
+     "min": 64,
+     "max": 95,
+     "text": "SWEL"
+    },
+    {
+     "min": 96,
+     "max": 127,
+     "text": "HIT"
+    }
+   ]
+  },
+  {
+   "name": "LEN",
+   "default": 56,
+   "transform": "index",
+   "value_text": [
+    {
+     "min": 0,
+     "max": 7,
+     "text": "1"
+    },
+    {
+     "min": 8,
+     "max": 15,
+     "text": "2"
+    },
+    {
+     "min": 16,
+     "max": 23,
+     "text": "3"
+    },
+    {
+     "min": 24,
+     "max": 31,
+     "text": "4"
+    },
+    {
+     "min": 32,
+     "max": 39,
+     "text": "5"
+    },
+    {
+     "min": 40,
+     "max": 47,
+     "text": "6"
+    },
+    {
+     "min": 48,
+     "max": 55,
+     "text": "7"
+    },
+    {
+     "min": 56,
+     "max": 63,
+     "text": "8"
+    },
+    {
+     "min": 64,
+     "max": 71,
+     "text": "9"
+    },
+    {
+     "min": 72,
+     "max": 79,
+     "text": "10"
+    },
+    {
+     "min": 80,
+     "max": 87,
+     "text": "11"
+    },
+    {
+     "min": 88,
+     "max": 95,
+     "text": "12"
+    },
+    {
+     "min": 96,
+     "max": 103,
+     "text": "13"
+    },
+    {
+     "min": 104,
+     "max": 111,
+     "text": "14"
+    },
+    {
+     "min": 112,
+     "max": 119,
+     "text": "15"
+    },
+    {
+     "min": 120,
+     "max": 127,
+     "text": "16"
+    }
+   ]
+  },
+  {
+   "name": "FROM",
+   "default": 20,
+   "transform": "unipolar_q23"
+  },
+  {
+   "name": "TO",
+   "default": 120,
+   "transform": "unipolar_q23"
+  },
+  {
+   "name": "RES",
+   "default": 40,
+   "transform": "unipolar_q23"
+  },
+  {
+   "name": "COLR",
+   "default": 0,
+   "transform": "unipolar_q23"
+  },
+  {
+   "name": "CURV",
+   "default": 64,
+   "transform": "bipolar_q23"
+  },
+  {
+   "name": "STUT",
+   "default": 0,
+   "transform": "unipolar_q23"
+  }
+ ],
+ "program": {
+  "x_workset_words": 5,
+  "y_workset_words": 53,
+  "relocations": [
+   "BLOCK_LOOP"
+  ],
+  "imports": []
+ }
+}

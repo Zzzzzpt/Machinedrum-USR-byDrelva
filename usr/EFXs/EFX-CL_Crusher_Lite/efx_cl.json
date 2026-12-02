@@ -1,0 +1,101 @@
+{
+  "id": "pt.rafa.usr.efx-cl",
+  "display_name": "CRUSHER LITE",
+  "category": "EFX",
+  "short_label": "CL",
+  "retrigger": "continuous",
+  "neighbour": true,
+  "machine_version": "0.2",
+  "params": [
+    {
+      "name": "TRK",
+      "default": 0,
+      "transform": "index",
+      "value_text": [
+        {
+          "min": 0,
+          "max": 15,
+          "text": "1BK"
+        },
+        {
+          "min": 16,
+          "max": 31,
+          "text": "2BK"
+        },
+        {
+          "min": 32,
+          "max": 47,
+          "text": "3BK"
+        },
+        {
+          "min": 48,
+          "max": 63,
+          "text": "4BK"
+        },
+        {
+          "min": 64,
+          "max": 79,
+          "text": "1BKD"
+        },
+        {
+          "min": 80,
+          "max": 95,
+          "text": "2BKD"
+        },
+        {
+          "min": 96,
+          "max": 111,
+          "text": "3BKD"
+        },
+        {
+          "min": 112,
+          "max": 127,
+          "text": "4BKD"
+        }
+      ]
+    },
+    {
+      "name": "BITS",
+      "default": 64,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "RATE",
+      "default": 40,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "DRIV",
+      "default": 20,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "TONE",
+      "default": 110,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "MIX",
+      "default": 127,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "ENV",
+      "default": 64,
+      "transform": "bipolar_q23"
+    },
+    {
+      "name": "DEC",
+      "default": 50,
+      "transform": "unipolar_q23"
+    }
+  ],
+  "program": {
+    "x_workset_words": 5,
+    "y_workset_words": 53,
+    "relocations": [
+      "BLOCK_LOOP"
+    ],
+    "imports": []
+  }
+}

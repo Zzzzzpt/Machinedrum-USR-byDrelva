@@ -1,0 +1,359 @@
+; DRV-NL: risers and noise for transitions (2026-11-13).
+;
+; LEN counts the gaps between trigs; each trig re-aims the sweep at the next
+; step, the top comes on trig LEN + 1, or by itself at the measured pace.
+;
+; Y:(r6+1 ...) the parameters: MODE LEN FROM TO CURV LVL
+; Y:(r6+9) stage: 0 quiet, 1 running, 2 tail   Y:(r6+10) progress p
+; Y:(r6+11) p per block   Y:(r6+12) trig count k   Y:(r6+13) blocks since the trig
+; Y:(r6+14) the last gap (blocks)   Y:(r6+15) 2^23 / gap   Y:(r6+16) level aimed at
+; Y:(r6+17) a trig came   Y:(r6+18) gate phase   Y:(r6+19) curved progress c
+; Y:(r6+20) v (cutoff, 0 ... 1)   Y:(r6+21) the mode that runs
+; Y:(r6+32 ...) the per-sample table   X:(r6+0 ...) noise, filter states, level
+
+        section DRV_NL
+
+INIT:
+        clr     a
+        move    a,y:(r6+9)
+        move    a,y:(r6+10)
+        move    a,y:(r6+11)
+        move    a,y:(r6+12)
+        move    a,y:(r6+13)
+        move    a,y:(r6+16)
+        move    a,y:(r6+17)
+        move    a,y:(r6+18)
+        move    a,x:(r6+1)
+        move    a,x:(r6+2)
+        move    a,x:(r6+3)
+        move    a,x:(r6+4)
+        move    #>2400,x0               ; a bar at 138 BPM until a gap is measured
+        move    x0,y:(r6+14)
+        move    #>3495,x0               ; 2^23 / 2400
+        move    x0,y:(r6+15)
+        move    #>1,x0
+        move    x0,x:(r6+0)             ; the noise seed, odd
+        rts
+
+TRIG:
+        move    #>1,x0
+        move    x0,y:(r6+17)
+        rts
+
+; 2^g / 2 for g (0 ... 1) in X0, into A.
+POLY:
+        move    #>$04f3ce,a
+        move    a,y0
+        mpy     x0,y0,a
+        add     #>$0e8630,a
+        move    a,y0
+        mpy     x0,y0,a
+        add     #>$2c81ed,a
+        move    a,y0
+        mpy     x0,y0,a
+        add     #>$400000,a
+        rts
+
+; 2^-y for y / 16 (0 ... 0.99) in B, into A.
+EXP2:
+        tfr     b,a
+        lsr     #19,b
+        add     #1,b
+        and     #>$07ffff,a
+        lsl     #4,a
+        move    a1,x0
+        move    #>$7fffff,a
+        sub     x0,a
+        move    a1,x0
+        bsr     POLY
+        move    b1,x0
+        rep     x0
+        asr     a
+        asl     a
+        rts
+
+; The mode (0 ... 3) into A.
+MODE:
+        move    y:(r6+1),x0
+        move    #>131072,y0
+        mpy     x0,y0,a
+        move    a1,a
+        rts
+
+; N = LEN / 8 + 1 (1 ... 16) into B.
+GETN:
+        move    y:(r6+2),b
+        lsr     #3,b
+        add     #1,b
+        rts
+
+; The top: RISE and FALL go to their 200 ms tail, SWEL and HIT stop.
+END_RUN:
+        move    #>$7fffff,x0
+        move    x0,y:(r6+10)
+        bsr     MODE
+        move    #>2,b
+        move    b,y:(r6+9)              ; the tail ...
+        move    #>$7fffff,x0            ; ... from the top level (RISE)
+        tst     a
+        beq     <END_SET
+        move    #>$080000,x0            ; FALL ends at -24 dB
+        sub     #1,a
+        beq     <END_SET
+        clr     b                       ; SWEL, HIT: stop now
+        move    b,y:(r6+9)
+        move    b,x0
+END_SET:
+        move    x0,y:(r6+16)
+        rts
+
+; 2^23 / the last gap into Y:(r6+15).
+INVI:
+        move    y:(r6+14),x0
+        clr     a
+        move    #>$800000,a0
+        asl     a
+        rep     #24
+        div     x0,a
+        move    a0,y:(r6+15)
+        rts
+
+RENDER:
+        movec   #>$ffffff,m6
+        move    y:(r6+13),a             ; blocks since the last trig
+        add     #1,a
+        move    a,y:(r6+13)
+
+        ; A trig: start, step on, or end.
+        move    y:(r6+17),a
+        tst     a
+        beq     <NO_TRIG
+        clr     a
+        move    a,y:(r6+17)
+        move    a,y:(r6+18)             ; the gate starts again on every trig
+        move    y:(r6+9),a
+        move    #>1,x0
+        cmp     x0,a
+        bne     <START
+        move    y:(r6+13),x0            ; running: the gap just measured
+        move    x0,y:(r6+14)
+        bsr     INVI
+        move    y:(r6+12),a
+        add     #1,a
+        move    a,y:(r6+12)
+        bsr     GETN
+        cmp     b,a
+        ble     <AIM
+        bsr     END_RUN                 ; trig LEN + 1: the top, now ...
+        bsr     MODE
+        move    y:(r6+21),x0
+        cmp     x0,a
+        bne     <START                  ; ... and a new mode locked on it starts at once
+        bra     <TRIG_DONE
+START:
+        bsr     MODE
+        move    a,y:(r6+21)             ; the mode that runs
+        move    #>1,x0
+        move    x0,y:(r6+12)
+        move    x0,y:(r6+9)
+        clr     a
+        move    a,y:(r6+10)
+AIM:
+        ; the next step: k / N (1 at k = N); p per block = (k / N - p) / gap, never below 0
+        bsr     GETN
+        move    b,x0
+        move    y:(r6+12),a
+        cmp     x0,a
+        move    #>$7fffff,b
+        bge     <AIM_TOP
+        move    a,b
+        clr     a
+        move    b,a0
+        asl     #23,a,a                 ; k 2^23 in A (k < N <= 16)
+        asl     a
+        rep     #24
+        div     x0,a
+        move    a0,b
+AIM_TOP:
+        move    y:(r6+10),x0
+        sub     x0,b
+        clr     a
+        tst     b
+        blt     <AIM_SET
+        move    b,a0
+        move    y:(r6+14),x0
+        asl     a
+        rep     #24
+        div     x0,a
+        move    a0,a
+AIM_SET:
+        move    a,y:(r6+11)
+TRIG_DONE:
+        clr     a
+        move    a,y:(r6+13)
+NO_TRIG:
+
+        ; Running: move on, end at the top.
+        move    y:(r6+9),a
+        move    #>1,x0
+        cmp     x0,a
+        bne     <NOT_RUN
+        move    y:(r6+10),a
+        move    y:(r6+11),x0
+        add     x0,a
+        move    #>$7fffff,x0
+        cmp     x0,a
+        blt     <P_SET
+        bsr     END_RUN
+        bra     <NOT_RUN
+P_SET:
+        move    a,y:(r6+10)
+NOT_RUN:
+
+        ; The curve: c = p + CURV (p^3 - p), or for CURV < 0 towards 1 - (1 - p)^3.
+        move    y:(r6+10),x0
+        mpy     x0,x0,a
+        move    a,y0
+        mpy     x0,y0,a                 ; p^3
+        move    y:(r6+5),b
+        tst     b
+        blt     <CURV_LOG
+        sub     x0,a
+        move    a,y0
+        move    b,x1
+        mpy     x1,y0,a
+        add     x0,a
+        bra     <CURV_SET
+CURV_LOG:
+        move    #>$7fffff,a
+        sub     x0,a
+        move    a,y0
+        mpy     y0,y0,a
+        move    a,x1
+        mpy     x1,y0,a                 ; (1 - p)^3
+        move    a,x1
+        move    #>$7fffff,a
+        sub     x1,a
+        sub     x0,a                    ; 1 - (1 - p)^3 - p
+        move    a,y0
+        neg     b
+        move    b,x1
+        mpy     x1,y0,a
+        add     x0,a
+CURV_SET:
+        move    a,y:(r6+19)
+
+        ; v = FROM + c (TO - FROM)
+        move    y:(r6+3),a
+        move    y:(r6+4),b
+        sub     a,b
+        move    b,y0
+        move    y:(r6+19),x0
+        mac     x0,y0,a
+        move    a,y:(r6+20)
+        ; f = 2^-(F0 - 7.45 v), 40 Hz ... 7 kHz
+        move    a,x0
+        move    #>$3b9c15,y0
+        mpy     x0,y0,a
+        move    #>$3ba3fa,b
+        sub     a,b
+        bsr     EXP2
+        move    #>$7d70a4,x0
+        cmp     x0,a
+        tgt     x0,a
+        move    a,y:(r6+33)
+
+        ; The level aimed at.
+        move    y:(r6+9),a
+        tst     a
+        bne     <LVL_ON
+        clr     a                       ; quiet
+        bra     <LVL_SET
+LVL_ON:
+        move    #>2,x0
+        cmp     x0,a
+        bne     <LVL_RUN
+        move    y:(r6+16),x0            ; the tail
+        move    #>$7eefb3,y0
+        mpy     x0,y0,a
+        move    #>$000800,x0            ; under -72 dB: quiet
+        cmp     x0,a
+        bge     <LVL_SET
+        clr     a
+        move    a,y:(r6+9)
+        bra     <LVL_SET
+LVL_RUN:
+        ; 2^-y: RISE 4 (1 - c), FALL 4 c, SWEL 8 (1 - c), HIT 8 c (octaves)
+        bsr     MODE
+        move    a,y1
+        move    y:(r6+19),x0
+        move    #>$7fffff,b
+        sub     x0,b                    ; 1 - c
+        move    #>1,y0
+        and     y0,a
+        beq     <LVL_UP
+        move    x0,b                    ; FALL, HIT: c
+LVL_UP:
+        asr     #2,b,b                  ; 4 octaves, / 16
+        tfr     y1,a
+        move    #>2,y0
+        and     y0,a
+        beq     <LVL_EXP
+        asl     b                       ; SWEL, HIT: 8
+LVL_EXP:
+        bsr     EXP2
+LVL_SET:
+        move    a,y:(r6+16)
+
+        move    #>$19660d,x0
+        move    x0,y:(r6+32)
+
+        ; The per-sample step of the level: (aimed - now) / 32.
+        move    y:(r6+16),a
+        move    a,x0                    ; LVL
+        move    y:(r6+6),y0
+        mpy     x0,y0,a
+        move    x:(r6+3),x0
+        sub     x0,a
+        asr     #5,a,a
+        move    a,y:(r6+34)
+
+        move    r6,r4
+        move    r6,r0
+        move    #32,n4
+        move    #3,n0
+        move    (r4)+n4
+        move    #2,n4
+
+BLOCK_LOOP:
+        do      #32,SAMPLE_END
+        move    x:(r0),x0     y:(r4)+,y0        ; noise ; K
+        mpy     x0,y0,a       y:(r4)+,y0        ; ; A
+        asr     a
+        move    a0,x1                           ; the noise
+        move    x1,x:(r0)+
+        move    x:(r0),a                        ; low-pass 1
+        tfr     x1,b
+        asr     b
+        sub     a,b
+        move    b,x0
+        mac     x0,y0,a
+        move    a,x:(r0)+
+        move    a,x1
+        move    x:(r0),a                        ; low-pass 2
+        tfr     x1,b
+        sub     a,b
+        move    b,x0
+        mac     x0,y0,a       y:(r4)-n4,y0      ; ; DAMP, back to K
+        move    a,x:(r0)+
+        move    x:(r0),b                        ; the level
+        add     y0,b
+        move    b,x:(r0)-n0                     ; back to the noise
+        move    a,x0
+        move    b,y0
+        mpy     x0,y0,a
+        move    a,y:(r7)+
+SAMPLE_END:
+        rts
+
+        endsec

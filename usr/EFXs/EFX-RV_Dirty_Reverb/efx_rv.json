@@ -1,0 +1,92 @@
+{
+  "id": "pt.rafa.usr.efx-rv",
+  "display_name": "DIRTY REVERB",
+  "category": "EFX",
+  "short_label": "RV",
+  "retrigger": "continuous",
+  "neighbour": true,
+  "machine_version": "0.7",
+  "params": [
+    {
+      "name": "L4",
+      "default": 0,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "L3",
+      "default": 0,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "L2",
+      "default": 0,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "L1",
+      "default": 100,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "SIZE",
+      "default": 64,
+      "transform": "index",
+      "value_text": [
+        {
+          "min": 0,
+          "max": 25,
+          "text": "XS"
+        },
+        {
+          "min": 26,
+          "max": 51,
+          "text": "S"
+        },
+        {
+          "min": 52,
+          "max": 76,
+          "text": "M"
+        },
+        {
+          "min": 77,
+          "max": 102,
+          "text": "L"
+        },
+        {
+          "min": 103,
+          "max": 127,
+          "text": "XL"
+        }
+      ]
+    },
+    {
+      "name": "DEC",
+      "default": 80,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "TONE",
+      "default": 64,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "DIRT",
+      "default": 32,
+      "transform": "unipolar_q23"
+    }
+  ],
+  "program": {
+    "x_workset_words": 0,
+    "y_workset_words": 49,
+    "relocations": [
+      "CLEAR_LOOP",
+      "BLOCK_LOOP"
+    ],
+    "imports": [
+      {
+        "symbol": "TRACK_MEMORY",
+        "abi_symbol": 6
+      }
+    ]
+  }
+}

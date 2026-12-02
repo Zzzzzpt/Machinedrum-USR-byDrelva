@@ -1,0 +1,132 @@
+{
+  "id": "pt.rafa.usr.drv-pz",
+  "display_name": "PIZZA",
+  "category": "DRV",
+  "short_label": "PZ",
+  "tonal": true,
+  "machine_version": "0.2",
+  "params": [
+    {
+      "name": "PTCH",
+      "default": 72,
+      "transform": "pitch"
+    },
+    {
+      "name": "RATI",
+      "default": 32,
+      "transform": "index",
+      "value_text": [
+        {
+          "min": 0,
+          "max": 10,
+          "text": ".5"
+        },
+        {
+          "min": 11,
+          "max": 21,
+          "text": "1"
+        },
+        {
+          "min": 22,
+          "max": 31,
+          "text": "1.5"
+        },
+        {
+          "min": 32,
+          "max": 42,
+          "text": "2"
+        },
+        {
+          "min": 43,
+          "max": 53,
+          "text": "3"
+        },
+        {
+          "min": 54,
+          "max": 63,
+          "text": "4"
+        },
+        {
+          "min": 64,
+          "max": 74,
+          "text": "5"
+        },
+        {
+          "min": 75,
+          "max": 85,
+          "text": "7"
+        },
+        {
+          "min": 86,
+          "max": 95,
+          "text": "1.41"
+        },
+        {
+          "min": 96,
+          "max": 106,
+          "text": "2.76"
+        },
+        {
+          "min": 107,
+          "max": 117,
+          "text": "5.14"
+        },
+        {
+          "min": 118,
+          "max": 127,
+          "text": "7.23"
+        }
+      ]
+    },
+    {
+      "name": "FM",
+      "default": 48,
+      "transform": "unipolar_square_q23"
+    },
+    {
+      "name": "FOLD",
+      "default": 20,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "LPF",
+      "default": 96,
+      "transform": "unipolar_square_q23"
+    },
+    {
+      "name": "WAVE",
+      "default": 0,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "EMOD",
+      "default": 64,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "DEC",
+      "default": 56,
+      "transform": "unipolar_q23"
+    }
+  ],
+  "program": {
+    "y_workset_words": 20,
+    "relocations": [
+      "BLOCK_LOOP"
+    ],
+    "imports": [
+      {
+        "symbol": "MOD_READ",
+        "abi_symbol": 1
+      },
+      {
+        "symbol": "CAR_READ",
+        "abi_symbol": 1
+      },
+      {
+        "symbol": "FOLD_READ",
+        "abi_symbol": 1
+      }
+    ]
+  }
+}

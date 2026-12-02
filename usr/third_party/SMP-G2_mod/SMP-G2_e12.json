@@ -1,0 +1,192 @@
+{
+  "id": "org.example.e12-granular",
+  "display_name": "E12 GRANULAR",
+  "category": "SMP",
+  "short_label": "G2",
+  "machine_version": "0.63",
+  "params": [
+    {
+      "name": "PTCH",
+      "default": 64,
+      "transform": "raw14",
+      "control": "bipolar"
+    },
+    {
+      "name": "SMPL",
+      "default": 12,
+      "min": 0,
+      "max": 127,
+      "transform": "index",
+      "value_text": [
+        {
+          "min": 0,
+          "max": 4,
+          "text": "01"
+        },
+        {
+          "min": 5,
+          "max": 9,
+          "text": "02"
+        },
+        {
+          "min": 10,
+          "max": 14,
+          "text": "03"
+        },
+        {
+          "min": 15,
+          "max": 19,
+          "text": "04"
+        },
+        {
+          "min": 20,
+          "max": 24,
+          "text": "05"
+        },
+        {
+          "min": 25,
+          "max": 29,
+          "text": "06"
+        },
+        {
+          "min": 30,
+          "max": 34,
+          "text": "07"
+        },
+        {
+          "min": 35,
+          "max": 39,
+          "text": "08"
+        },
+        {
+          "min": 40,
+          "max": 44,
+          "text": "09"
+        },
+        {
+          "min": 45,
+          "max": 49,
+          "text": "10"
+        },
+        {
+          "min": 50,
+          "max": 54,
+          "text": "11"
+        },
+        {
+          "min": 55,
+          "max": 59,
+          "text": "12"
+        },
+        {
+          "min": 60,
+          "max": 64,
+          "text": "13"
+        },
+        {
+          "min": 65,
+          "max": 69,
+          "text": "14"
+        },
+        {
+          "min": 70,
+          "max": 74,
+          "text": "15"
+        },
+        {
+          "min": 75,
+          "max": 79,
+          "text": "16"
+        },
+        {
+          "min": 80,
+          "max": 84,
+          "text": "17"
+        },
+        {
+          "min": 85,
+          "max": 89,
+          "text": "18"
+        },
+        {
+          "min": 90,
+          "max": 94,
+          "text": "19"
+        },
+        {
+          "min": 95,
+          "max": 99,
+          "text": "20"
+        },
+        {
+          "min": 100,
+          "max": 127,
+          "text": "21"
+        }
+      ]
+    },
+    {
+      "name": "DEC",
+      "default": 64,
+      "transform": "raw14",
+      "control": "continuous"
+    },
+    {
+      "name": "DENS",
+      "default": 64,
+      "transform": "raw14",
+      "control": "continuous"
+    },
+    {
+      "name": "SEEK",
+      "default": 0,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "SCAN",
+      "default": 64,
+      "transform": "raw14",
+      "control": "bipolar"
+    },
+    {
+      "name": "GRAN",
+      "default": 64,
+      "transform": "raw14",
+      "control": "continuous"
+    },
+    {
+      "name": "SPRY",
+      "default": 0,
+      "transform": "raw14",
+      "control": "continuous"
+    }
+  ],
+  "program": {
+    "x_workset_words": 32,
+    "y_workset_words": 57,
+    "relocations": [
+      "TABLE_BASE",
+      "TABLE_BASE2"
+    ],
+    "imports": [
+      {
+        "symbol": "POS_ADDR",
+        "abi_symbol": 8
+      },
+      {
+        "symbol": "READ_SAMPLES",
+        "abi_symbol": 10
+      },
+      {
+        "symbol": "PCM_ADDR",
+        "abi_symbol": 7
+      },
+      {
+        "symbol": "TRIG_INFO",
+        "abi_symbol": 9
+      }
+    ]
+  },
+  "max_track_cycles": 3900,
+  "description": "Rafael Cruz mod of murdenihcam SMP-G2 0.6 (GPL-3.0): SMPL is a 0..127 knob with the SMP-PL names, PTCH 64 = original pitch (SMP-PL SPEED table), 5 settings per slot, 105 and up = 21. Granular player for the internal E12 samples: up to 3 grains with linear fades; DENS grains at once (full rate up to 1, then half rate, within the cycle budget), GRAN grain length, SEEK start, SCAN playhead speed (64 = still), SPRY random position and reverse chance, PTCH +-32 semitones, DEC decay (127 = none); same engine as SMP-GR"
+}

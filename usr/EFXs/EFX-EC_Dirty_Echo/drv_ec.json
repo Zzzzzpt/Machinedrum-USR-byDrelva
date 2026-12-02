@@ -1,0 +1,143 @@
+{
+ "id": "pt.rafa.usr.drv-ec",
+ "display_name": "DIRTY ECHO",
+ "category": "EFX",
+ "short_label": "EC",
+ "retrigger": "continuous",
+ "neighbour": true,
+ "machine_version": "0.7",
+ "params": [
+  {
+   "name": "TIME",
+   "default": 80,
+   "transform": "index",
+   "value_text": [
+    {
+     "min": 0,
+     "max": 31,
+     "text": "1/16"
+    },
+    {
+     "min": 32,
+     "max": 63,
+     "text": "1/8"
+    },
+    {
+     "min": 64,
+     "max": 95,
+     "text": "3/16"
+    },
+    {
+     "min": 96,
+     "max": 127,
+     "text": "1/4"
+    }
+   ]
+  },
+  {
+   "name": "FB",
+   "default": 64,
+   "transform": "unipolar_q23"
+  },
+  {
+   "name": "LOFI",
+   "default": 0,
+   "max": 16,
+   "transform": "index"
+  },
+  {
+   "name": "DRIV",
+   "default": 32,
+   "transform": "unipolar_q23"
+  },
+  {
+   "name": "DAMP",
+   "default": 0,
+   "transform": "unipolar_q23"
+  },
+  {
+   "name": "LOW",
+   "default": 0,
+   "transform": "unipolar_q23"
+  },
+  {
+   "name": "FEEL",
+   "default": 0,
+   "transform": "index",
+   "value_text": [
+    {
+     "min": 0,
+     "max": 21,
+     "text": "STR"
+    },
+    {
+     "min": 22,
+     "max": 42,
+     "text": "STRH"
+    },
+    {
+     "min": 43,
+     "max": 63,
+     "text": "TRI"
+    },
+    {
+     "min": 64,
+     "max": 85,
+     "text": "TRIH"
+    },
+    {
+     "min": 86,
+     "max": 106,
+     "text": "DOT"
+    },
+    {
+     "min": 107,
+     "max": 127,
+     "text": "DOTH"
+    }
+   ]
+  },
+  {
+   "name": "TRK",
+   "default": 0,
+   "transform": "index",
+   "value_text": [
+    {
+     "min": 0,
+     "max": 31,
+     "text": "1BK"
+    },
+    {
+     "min": 32,
+     "max": 63,
+     "text": "2BK"
+    },
+    {
+     "min": 64,
+     "max": 95,
+     "text": "3BK"
+    },
+    {
+     "min": 96,
+     "max": 127,
+     "text": "4BK"
+    }
+   ]
+  }
+ ],
+ "program": {
+  "x_workset_words": 0,
+  "y_workset_words": 26,
+  "relocations": [
+   "CLEAR_LOOP",
+   "TIME_LOOP",
+   "ECHO_LOOP"
+  ],
+  "imports": [
+   {
+    "symbol": "TRACK_MEMORY",
+    "abi_symbol": 6
+   }
+  ]
+ }
+}

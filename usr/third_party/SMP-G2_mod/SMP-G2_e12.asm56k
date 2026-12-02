@@ -1,0 +1,14 @@
+; SMP-G2: granular player for the internal (E12) samples only.
+; The engine is shared with SMP-GR; see granular_engine.inc.
+; Modified by Rafael Cruz (2026-11-16): SMPL is a 0..127 knob, 5 settings per
+; slot like SMP-PL (see granular_engine.inc). GPL-3.0, as the original.
+; 0.62 (2026-11-17): the SMP-PL SPEED table, so PTCH 64 is the original pitch on every slot.
+BANK_ID equ 0                   ; SAMPLE_INFO / SAMPLE_READ bank: INTERNAL
+SMPL_WIDE equ 1                 ; SMPL 0..127, SMPL_STEP settings per slot
+SMPL_STEP equ 5
+SMPL_LAST equ 20                ; 21 internal slots, 0-based
+SMPL_K  equ $199999+1           ; 1/5 rounded up ($800000 / 5 = $199999.8), so 5 k x SMPL_K is never below k
+SPEED_COMP equ 1                ; written by build_g2.py from gen/gen_smp.py SPEED:
+SPD1    equ $000000
+SPD2    equ $000000
+        include 'granular_engine.inc'

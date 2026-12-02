@@ -1,0 +1,522 @@
+; DRV-ST 0.6: DUB STAB, a four-voice dub chord with a sub, a pre-filter drive,
+; a key click and a 24 dB low-pass (2026-11-24; 0.4 was three saws and 12 dB,
+; kept in usr/archive/drv_st_v04).
+;
+; PTCH is the root, read every block (the phases run on, so it never clicks).
+; CHRD picks the open voicing, three notes above the root:
+;   MIN7 7 10 15   MIN9 10 14 15   MI11 7 10 17   SUS9 5 7 14
+;   5TH 7 12 19    MIN 7 12 15     MAJ9 11 14 16  DIM 6 9 15
+; SHPE fades every voice from a parabola (soft, organ-like) to a saw, and with
+; the saw a sub-saw one octave under the root comes in (its phase drives the
+; root's, so the two never beat).
+; DRIV raises the gain into a soft clip (x - x^3 / 4) before the filter, and
+; the noise burst at the attack (a key click of about 8 ms).
+; The filter: a resonant state-variable low-pass and two one-pole low-passes
+; at the same cutoff (24 dB per octave); ENV moves it with the square of its
+; envelope, so it shuts fast and leaves a short tail.
+; Drift: each trigger draws new detunes for the three upper voices (+-4 cents
+; around +4, -5, +3 cents), so no two hits beat the same, and a slow triangle
+; (0.4 Hz, +-2.5 cents, a third apart per voice) keeps long notes moving like tape.
+; PTCH: the knob has 16 steps an octave; the root goes to the nearest semitone.
+;
+; Y:(r6+1) PTCH  +2 CHRD  +3 SHPE  +4 DRIV  +5 CUT  +6 RES  +7 ENV  +8 DEC
+; X/Y:(r6+9)  r3 in the loop: X band, Y second low-pass
+; X/Y:(r6+10) r4 in the loop: X third low-pass, Y low (state-variable)
+; Y:(r6+11) sub phase (r1)  +12 voice 2 (r2)  +13 voice 3 (r0)  +14 voice 4 (r5)
+; Y:(r6+15) level envelope  +16 filter envelope  +17 level, smoothed
+; Y:(r6+18) cutoff, smoothed  +19 the seed  +20 click envelope  +21 P
+; Y:(r6+22) scratch: the voicing, then the damping  +23 the drift's phase
+;
+; In the sample loop: n1 n2 n0 n5 the steps, x1 cutoff, y1 damping,
+; n3 level x input gain, n4 click, n6 parabola gain, n7 saw gain.
+
+        section DRV_ST
+
+INIT:
+        clr     a
+        move    a,y:(r6+9)
+        move    a,y:(r6+10)
+        move    a,x:(r6+9)
+        move    a,x:(r6+10)
+        move    a,y:(r6+11)
+        move    a,y:(r6+15)             ; silent until the first trigger
+        move    a,y:(r6+16)
+        move    a,y:(r6+17)
+        move    a,y:(r6+18)
+        move    a,y:(r6+20)
+        move    a,y:(r6+23)
+        move    #>$555555,x0            ; the voices start apart
+        move    x0,y:(r6+12)
+        move    #>$aaaaab,x0
+        move    x0,y:(r6+13)
+        move    #>$2aaaab,x0
+        move    x0,y:(r6+14)
+        move    #>$3a5c17,x0            ; any seed but 0
+        move    x0,y:(r6+19)
+        rts
+
+TRIG:
+        move    #>$7fffff,x0
+        move    x0,y:(r6+15)
+        move    x0,y:(r6+16)
+        move    x0,y:(r6+20)
+        move    y:(r6+19),a             ; a new seed (xorshift 7 5 3)
+        move    a1,x0
+        lsl     #7,a
+        eor     x0,a
+        move    a1,x0
+        lsr     #5,a
+        eor     x0,a
+        move    a1,x0
+        lsl     #3,a
+        eor     x0,a
+        move    a1,y:(r6+19)
+        rts
+
+; Half the frequency ratio of semitone B1 (0...11) in A1.
+RATIO:
+        move    #>$400000,a             ; half the ratio of semitone 0
+        move    #>$43ce3e,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$47d66b,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$4c1bf8,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$50a28c,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$556e04,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$5a827a,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$5fe443,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$6597fb,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$6ba27e,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$7208f8,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$78d0e0,x0
+        sub     #1,b
+        teq     x0,a
+        rts
+
+; The envelope multiplier for DEC = B (a fraction, setting / 128) in A: 1 - k,
+; where k is A on entry (the step at 10 ms) times 2^-(B log2 217.6); from 126.5 it holds.
+DECAY:
+        move    #>$7e8000,x0
+        cmp     x0,b
+        bge     <DECAY_HOLD
+        asl     a                       ; 2 K, as the shift below is one more
+        move    a,y1
+        move    b1,x0
+        move    #>$7c3e35,y0                 ; log2(B) / 8
+        mpy     x0,y0,a                 ; y / 8
+        move    a1,b
+        lsr     #20,b                   ; n = the whole part of y
+        add     #1,b
+        and     #>$0fffff,a
+        lsl     #3,a                    ; f = the rest
+        move    a1,x0
+        move    #>$7fffff,a
+        sub     x0,a                    ; g = 1 - f
+        move    a1,x0
+        move    #>$04f3ce,a             ; 2^g / 2 = 0.5 + g (c1 + g (c2 + g c3)) / 2
+        move    a,y0
+        mpy     x0,y0,a
+        add     #>$0e8630,a
+        move    a,y0
+        mpy     x0,y0,a
+        add     #>$2c81ed,a
+        move    a,y0
+        mpy     x0,y0,a
+        add     #>$400000,a
+        move    a,x0
+        mpy     x0,y1,a                 ; 2 K x 2^g / 2 = K x 2^(1 - f)
+        move    b1,x0
+        rep     x0                      ; / 2^(n + 1), never a count of 0
+        asr     a
+        move    a,x0
+        move    #>$7fffff,a
+        sub     x0,a
+        rts
+DECAY_HOLD:
+        move    #>$7fffff,a
+        rts
+
+; Step for the note B (0...23) semitones above the root, x Y0 x 2 (the detune):
+; 8 x P x ratio x detune in A1.
+NOTEINC:
+        move    y0,x1
+        move    #>0,y1                  ; the octave flag
+        move    #>12,x0
+        cmp     x0,b
+        blt     <NI_LOW
+        sub     x0,b
+        move    #>1,y1
+NI_LOW:
+        bsr     RATIO
+        move    a1,y0
+        move    y:(r6+21),x0
+        mpy     x0,y0,a                 ; P x ratio / 2
+        move    a,x0
+        mpy     x0,x1,a                 ; x detune / 2
+        asl     #5,a,a                  ; x 32: 8 x P x ratio x detune
+        move    y1,b
+        tst     b
+        beq     <NI_END
+        asl     a
+NI_END:
+        rts
+
+; A += a slow triangle for the phase in B1: +-2.5 cents (A is the detune / 2).
+DRIFT:
+        move    b1,b
+        abs     b
+        sub     #>$400000,b
+        move    b,x1
+        move    #>$002f57,y1
+        mac     x1,y1,a
+        rts
+
+RENDER:
+        move    r6,r3                   ; the filter's state (n3 is free again below)
+        move    #9,n3
+        nop
+        move    (r3)+n3                 ; r6 + 9
+        move    r3,r4
+        nop
+        move    (r4)+                   ; r6 + 10
+        ; The root: the knob has 16 steps an octave, so P goes to the nearest
+        ; semitone (as CHRO in 0.4). The octave: P is doubled until it lies in
+        ; the top one, which starts a quarter tone below C8.
+        move    y:(r6+1),a
+        move    #>$05e6e8,x0
+        cmp     x0,a
+        tgt     x0,a
+        move    #>0,r2
+        move    #>$02f374,x0
+OCT_LOOP:
+        do      #9,OCT_END
+        cmp     x0,a
+        bge     <OCT_NEXT
+        asl     a
+        move    (r2)+
+OCT_NEXT:
+        nop
+OCT_END:
+        ; The nearest semitone, 0...11 above C.
+        clr     b
+        move    #>1,y0
+        move    #>$032060,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>2,y0
+        move    #>$034ff8,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>3,y0
+        move    #>$038264,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>4,y0
+        move    #>$03b7d0,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>5,y0
+        move    #>$03f069,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>6,y0
+        move    #>$042c60,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>7,y0
+        move    #>$046be7,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>8,y0
+        move    #>$04af36,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>9,y0
+        move    #>$04f685,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>10,y0
+        move    #>$054211,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>11,y0
+        move    #>$05921c,x0
+        cmp     x0,a
+        tge     y0,b
+        bsr     RATIO
+        move    a1,y0
+        move    #>$030997,x0            ; C8
+        mpy     x0,y0,a
+        asl     a
+        move    r2,b
+        tst     b
+        beq     <NOTE_SET
+        move    b1,x0
+        rep     x0
+        asr     a
+NOTE_SET:
+        ; The root and the sub.
+        move    a1,y:(r6+21)            ; P
+        asl     #2,a,a
+        move    a1,n1                   ; the sub: 4 P (the root is its phase x 2)
+
+        ; The voicing: three intervals, one per byte.
+        move    y:(r6+2),x0             ; CHRD: sixteen settings to each
+        move    #>$080000,y0            ; 8 / 128
+        mpy     x0,y0,b
+        move    b1,b
+        move    #>$0f0a07,a             ; MIN7  7 10 15
+        move    #>$0f0e0a,x0            ; MIN9 10 14 15
+        cmp     #1,b
+        teq     x0,a
+        move    #>$110a07,x0            ; MI11  7 10 17
+        cmp     #2,b
+        teq     x0,a
+        move    #>$0e0705,x0            ; SUS9  5  7 14
+        cmp     #3,b
+        teq     x0,a
+        move    #>$130c07,x0            ; 5TH   7 12 19
+        cmp     #4,b
+        teq     x0,a
+        move    #>$0f0c07,x0            ; MIN   7 12 15
+        cmp     #5,b
+        teq     x0,a
+        move    #>$100e0b,x0            ; MAJ9 11 14 16
+        cmp     #6,b
+        teq     x0,a
+        move    #>$0f0906,x0            ; DIM   6  9 15
+        cmp     #7,b
+        teq     x0,a
+        move    a1,y:(r6+22)
+
+        ; The drift's phase: 0.4 Hz.
+        move    y:(r6+23),a
+        add     #>$001306,a
+        move    a1,y:(r6+23)
+        ; Voice 2: +4 cents, +-4 from the seed.
+        move    y:(r6+19),x0
+        move    #>$0025e6,y0
+        mpy     x0,y0,a
+        add     #>$4025e6,a
+        move    y:(r6+23),b
+        bsr     DRIFT
+        move    a,y0
+        move    y:(r6+22),b
+        and     #>$0000ff,b
+        bsr     NOTEINC
+        move    a1,n2
+        ; Voice 3: -5 cents, +-4 from the seed's middle byte.
+        move    y:(r6+19),a
+        lsl     #8,a
+        move    a1,x0
+        move    #>$0025e6,y0
+        mpy     x0,y0,a
+        add     #>$3fd0c0,a
+        move    y:(r6+23),b
+        add     #>$555555,b             ; a third of the way round
+        bsr     DRIFT
+        move    a,y0
+        move    y:(r6+22),b
+        lsr     #8,b
+        and     #>$0000ff,b
+        bsr     NOTEINC
+        move    a1,n0
+        ; Voice 4: +3 cents, +-4 from the seed's low byte.
+        move    y:(r6+19),a
+        lsl     #16,a
+        move    a1,x0
+        move    #>$0025e6,y0
+        mpy     x0,y0,a
+        add     #>$401c6a,a
+        move    y:(r6+23),b
+        add     #>$aaaaab,b             ; two thirds
+        bsr     DRIFT
+        move    a,y0
+        move    y:(r6+22),b
+        lsr     #16,b
+        and     #>$0000ff,b
+        bsr     NOTEINC
+        move    a1,n5
+
+        ; The level, half way to the envelope each block.
+        move    y:(r6+15),a
+        move    y:(r6+17),b
+        sub     b,a
+        asr     a
+        add     b,a
+        move    a,y:(r6+17)
+        move    a,y1
+        ; Damping = 1 - 0.9 x RES; input gain 0.3 + 0.4 x damping.
+        move    y:(r6+6),x0
+        move    #>$733333,y0
+        mpy     x0,y0,a
+        move    #>$7fffff,b
+        sub     a,b
+        move    b,y:(r6+22)
+        move    b,x0
+        move    #>$333333,y0
+        mpy     x0,y0,a
+        add     #>$266666,a
+        move    a,x1
+        ; Less gain as DRIV rises (1 - 0.55 x DRIV), then x the level.
+        move    y:(r6+4),x0
+        move    #>$466666,y0
+        mpy     x0,y0,a
+        move    #>$7fffff,b
+        sub     a,b
+        move    b,x0
+        mpy     x0,x1,a
+        move    a,x0
+        mpy     x0,y1,a
+        move    a,n3
+
+        ; Drive g = 1/8 + 7/8 x DRIV^2 (x 8 in the loop); SHPE splits it.
+        move    y:(r6+4),x0
+        mpy     x0,x0,a
+        move    a,x0
+        move    #>$700000,y0
+        mpy     x0,y0,a
+        add     #>$100000,a
+        move    a,x0
+        move    y:(r6+3),y0
+        mpy     x0,y0,b                 ; saw gain = g x SHPE
+        move    b,n7
+        sub     b,a                     ; parabola gain = g - that
+        move    a,n6
+
+        ; The click: x 0.72 a block (about 8 ms to -40 dB), x DRIV.
+        move    y:(r6+20),x0
+        move    #>$5c28f6,y0
+        mpy     x0,y0,a
+        move    a,y:(r6+20)
+        move    y:(r6+4),y0
+        mpy     x0,y0,a
+        move    a,x0
+        move    #>$0a3d71,y0            ; 0.08 (x 8 in the loop)
+        mpy     x0,y0,a
+        move    a,n4
+
+        ; Cutoff = 0.012 + 0.6 x CUT^2 + 0.6 x ENV x envelope^2, at most 0.85.
+        move    y:(r6+5),x0
+        mpy     x0,x0,a
+        move    a,x0
+        move    #>$4ccccd,y0
+        mpy     x0,y0,a
+        add     #>$018937,a
+        move    y:(r6+16),x0
+        mpy     x0,x0,b
+        move    b,x0
+        move    y:(r6+7),y0
+        mpy     x0,y0,b
+        move    b,x0
+        move    #>$4ccccd,y0
+        mac     x0,y0,a
+        move    #>$6ccccd,y0
+        cmp     y0,a
+        tgt     y0,a
+        move    y:(r6+18),b             ; it moves there over a few ms
+        sub     b,a
+        asr     #2,a,a
+        add     b,a
+        move    a,y:(r6+18)
+
+        ; The level falls by DEC per block (10 ms ... 2 s), the filter envelope twice as fast.
+        move    y:(r6+8),b
+        move    #>$08f582,a
+        bsr     DECAY
+        move    a,y0
+        move    y:(r6+15),x0
+        mpy     x0,y0,a
+        move    a,y:(r6+15)
+        move    y:(r6+16),x0
+        mpy     x0,y0,a
+        move    a,x0
+        mpy     x0,y0,a
+        move    a,y:(r6+16)
+
+        move    y:(r6+22),y1            ; damping
+        move    y:(r6+18),x1            ; cutoff
+        move    y:(r6+11),r1
+        move    y:(r6+12),r2
+        move    y:(r6+13),r0
+        move    y:(r6+14),r5
+
+BLOCK_LOOP:
+        do      #32,SAMPLE_END
+        ; Oscillators: B = the saws (root, three voices, sub), A = the squares.
+        move    r1,b                    ; the sub's phase
+        lsl     b       (r2)+n2         ; x 2: the root's
+        move    b1,x0
+        mpy     x0,x0,a (r0)+n0
+        tfr     x0,b    r2,x0
+        mac     x0,x0,a (r5)+n5
+        add     x0,b    r0,x0
+        mac     x0,x0,a (r1)+n1
+        add     x0,b    r5,x0
+        mac     x0,x0,a
+        add     x0,b    r1,x0
+        add     x0,b                    ; + the sub
+        ; Mix: saw gain x saws / 8 + parabola gain x (squares / 4 - 1/3)
+        ; + click x noise (the low word of the squares).
+        asr     #3,b,b
+        asr     a       b,x0
+        asr     a       n7,y0
+        sub     #>$2aaaab,a
+        mpy     x0,y0,b a,x0
+        move    n6,y0
+        mac     x0,y0,b a0,x0
+        move    n4,y0
+        mac     x0,y0,b
+        ; Drive: x 8, clipped by the move, then x - x^3 / 4.
+        asl     #3,b,b
+        move    b,x0
+        mpy     x0,x0,a
+        move    a,y0
+        mpy     -x0,y0,a n3,y0
+        asr     #2,a,a
+        add     x0,a
+        move    a,x0
+        ; State-variable low-pass, x the level and input gain.
+        mpy     x0,y0,b x:(r3),x0 y:(r4),a
+        mac     x1,x0,a                 ; low += f x band
+        sub     a,b     a,y:(r4)
+        mpy     y1,x0,a
+        sub     a,b                     ; high = in - low - damping x band
+        move    b,y0
+        mpy     x1,y0,a y:(r4),b
+        add     x0,a    x:(r4),x0 y:(r3),y0     ; band += f x high
+        ; Two one-pole low-passes at the same cutoff.
+        sub     y0,b    a,x:(r3)
+        tfr     y0,b    b,y0
+        mac     x1,y0,b
+        sub     x0,b    b,y:(r3)
+        tfr     x0,a    b,y0
+        mac     x1,y0,a
+        asl     a       a,x:(r4)        ; the move below clips
+        move    a,y:(r7)+
+SAMPLE_END:
+        move    r1,y:(r6+11)
+        move    r2,y:(r6+12)
+        move    r0,y:(r6+13)
+        move    r5,y:(r6+14)
+        rts
+
+        endsec

@@ -1,0 +1,422 @@
+; DRV-SWARM: six oscillators that drift apart and back, for drones and pads
+; (2026-11-12, after the Drelvarom program Swarm Engine; v0.2 2026-11-14: six
+; oscillators instead of four, FOLD and XOR without DC).
+;
+; Three oscillators sit around PTCH (on it, a little sharp, a little flat) and
+; three around the interval INTV above; SPRD sets how far apart they sit and MOVE how
+; much a slow drift (about 7 s) pulls them together and apart again. WAVE:
+; SAW, PULS (pulses), FOLD (the sum folded back: metallic), XOR (neighbours
+; mixed at one bit, like a ring mod). A trigger starts the envelope: it rises
+; over ATK and falls over REL; REL at 127 holds forever, a drone.
+;
+; Y:(r6+1) PTCH  Y:(r6+2) SPRD  Y:(r6+3) INTV (5 choices)  Y:(r6+4) WAVE (4 choices)
+; Y:(r6+7) ATK   Y:(r6+8) REL   Y:(r6+5) CUT   Y:(r6+6) MOVE
+; Y:(r6+9...12) the phases   Y:(r6+13) envelope   Y:(r6+14) 1 while it rises
+; Y:(r6+15) drift phase      Y:(r6+16) low-pass
+; Y:(r6+17) s   Y:(r6+18) INTV choice   Y:(r6+19) R3 / 4   Y:(r6+20) DC of FOLD, XOR
+; Y:(r6+21), (r6+22) the phases of oscillators 5 and 6
+
+        section DRV_SW
+
+INIT:
+        clr     a
+        move    a,y:(r6+13)             ; silent until the first trigger
+        move    a,y:(r6+14)
+        move    a,y:(r6+15)
+        move    a,y:(r6+16)
+        move    a,y:(r6+20)
+        move    a,y:(r6+9)
+        move    #>$3f1a2b,x0
+        move    x0,y:(r6+10)
+        move    #>$8c4d1e,x0
+        move    x0,y:(r6+11)
+        move    #>$d22a7f,x0
+        move    x0,y:(r6+12)
+        move    #>$5b90c3,x0
+        move    x0,y:(r6+21)
+        move    #>$a6e158,x0
+        move    x0,y:(r6+22)
+        rts
+
+TRIG:
+        move    #>1,x0
+        move    x0,y:(r6+14)
+        rts
+
+RENDER:
+        movec   #>$ffffff,m4
+        movec   #>$ffffff,m5
+        ; The envelope, once a block.
+        move    y:(r6+13),a
+        move    y:(r6+14),b
+        tst     b
+        beq     <FALLING
+        move    y:(r6+7),x0             ; rise step = 0.0003 + 0.5 x (1 - ATK)^4
+        move    #>$7fffff,b
+        sub     x0,b
+        move    b,x0
+        mpy     x0,x0,b
+        move    b,x0
+        mpy     x0,x0,b
+        move    b,x0
+        move    #>$400000,y0
+        mpy     x0,y0,b
+        add     #>$000a7c,b
+        add     b,a
+        move    #>$7fffff,x0
+        cmp     x0,a
+        blt     <ENV_SET
+        move    x0,a
+        clr     b
+        move    b,y:(r6+14)
+        bra     <ENV_SET
+FALLING:
+        move    y:(r6+8),x0             ; fall: x (1 - 0.06 x (1 - REL)^3), none at 127
+        move    #>$7fffff,b
+        sub     x0,b
+        move    b,x0
+        mpy     x0,x0,b
+        move    b,y0
+        mpy     x0,y0,b
+        move    b,x0
+        move    #>$07ae14,y0
+        mpy     x0,y0,b
+        move    a,x0
+        move    #>$7fffff,a
+        sub     b,a
+        move    a,y0
+        mpy     x0,y0,a
+ENV_SET:
+        move    a,y:(r6+13)
+        move    a,y1
+
+        ; The drift: a triangle 0 ... 1, about 7 s round.
+        move    y:(r6+15),a
+        add     #>$0003e8,a
+        move    a1,y:(r6+15)
+        move    a1,a
+        abs     a                       ; 0 ... 1
+        move    a,x0
+        move    y:(r6+6),y0             ; MOVE
+        mpy     x0,y0,a
+        move    a,y0
+        move    #>$7fffff,b
+        move    #>$733333,x0
+        mpy     x0,y0,a
+        sub     a,b                     ; 1 - 0.9 x MOVE x drift
+        move    b,x0
+        move    y:(r6+2),y0             ; SPRD x 0.03
+        mpy     x0,y0,a
+        move    a,x0
+        move    #>$03d70a,y0
+        mpy     x0,y0,a
+        move    a,y0                    ; s, at most 0.03
+        ; The six steps: 8 P x (1, 1 + s, R3 (1 - s), R4 (1 + s / 2), 1 - 0.62 s, R3 (1 + 0.75 s)).
+        move    y:(r6+1),a
+        asl     #3,a,a
+        move    a1,n0
+        move    a1,x1                   ; 8 P
+        move    y0,a
+        asr     a
+        add     #>$400000,a             ; (1 + s) / 2
+        move    a,x0
+        mpy     x0,x1,a
+        asl     a
+        move    a1,n1
+        move    y0,x0                   ; keep s
+        move    x0,y:(r6+17)
+        move    #>$27ae14,x0            ; 0.31 s
+        mpy     x0,y0,a
+        move    #>$400000,b
+        sub     a,b                     ; (1 - 0.62 s) / 2
+        move    b,x0
+        mpy     x0,x1,a
+        asl     a
+        move    a1,n4
+        move    y:(r6+3),x0             ; INTV: 5 choices
+        move    #>327680,y0
+        mpy     x0,y0,b
+        move    b1,b
+        move    b1,y:(r6+18)
+        move    #>$200000,a
+        move    #>$400000,x0
+        move    #>1,y0
+        cmp     y0,b
+        teq     x0,a
+        move    #>$2ff222,x0
+        move    #>2,y0
+        cmp     y0,b
+        teq     x0,a
+        move    #>$2ab702,x0
+        move    #>3,y0
+        cmp     y0,b
+        teq     x0,a
+        move    #>$21e71f,x0
+        move    #>4,y0
+        cmp     y0,b
+        teq     x0,a
+        move    a,x0                    ; R3 / 4
+        move    x0,y:(r6+19)
+        move    y:(r6+17),y0
+        mpy     x0,y0,a                 ; R3 s / 4
+        move    x0,b
+        sub     a,b                     ; R3 (1 - s) / 4
+        move    b,x0
+        mpy     x0,x1,a
+        asl     #2,a,a
+        move    a1,n2
+        move    y:(r6+18),b
+        move    #>$200000,a
+        move    #>$400000,x0
+        move    #>1,y0
+        cmp     y0,b
+        teq     x0,a
+        move    #>$2ff222,x0
+        move    #>2,y0
+        cmp     y0,b
+        teq     x0,a
+        move    #>$2ab702,x0
+        move    #>3,y0
+        cmp     y0,b
+        teq     x0,a
+        move    #>$23eb36,x0
+        move    #>4,y0
+        cmp     y0,b
+        teq     x0,a
+        move    a,x0                    ; R4 / 4
+        move    y:(r6+17),y0
+        mpy     x0,y0,a
+        asr     a                       ; R4 s / 8
+        add     x0,a                    ; R4 (1 + s / 2) / 4
+        move    a,x0
+        mpy     x0,x1,a
+        asl     #2,a,a
+        move    a1,n3
+        move    y:(r6+19),x0            ; R3 / 4
+        move    y:(r6+17),y0
+        mpy     x0,y0,a
+        move    a,y0
+        move    #>$600000,a
+        move    a,y1
+        mpy     y0,y1,a                 ; 0.75 R3 s / 4
+        add     x0,a
+        move    a,x0
+        mpy     x0,x1,a
+        asl     #2,a,a
+        move    a1,n5
+        move    y:(r6+13),y1            ; the envelope again
+        ; Low-pass coefficient 0.02 + 0.98 x CUT^2.
+        move    y:(r6+5),x0
+        mpy     x0,x0,a
+        move    a,x0
+        move    #>$7d70a4,y0
+        mpy     x0,y0,a
+        add     #>$028f5c,a
+        move    a,x1
+        move    y:(r6+9),r0
+        move    y:(r6+10),r1
+        move    y:(r6+11),r2
+        move    y:(r6+12),r3
+        move    y:(r6+21),r4
+        move    y:(r6+22),r5
+        move    y:(r6+16),b
+        ; WAVE: 4 choices, 32 settings to each.
+        move    y:(r6+4),a
+        asr     #5,a,a
+        move    a1,a
+        tst     a
+        beq     LOOP_SAW
+        sub     #1,a
+        beq     LOOP_PULS
+        sub     #1,a
+        beq     LOOP_FOLD
+        bra     LOOP_XOR
+
+LOOP_SAW:
+        do      #32,END_SAW
+        move    (r0)+n0
+        move    (r1)+n1
+        move    (r2)+n2
+        move    (r3)+n3
+        move    (r4)+n4
+        move    (r5)+n5
+        move    r0,a
+        move    r1,x0
+        add     x0,a
+        move    r2,x0
+        add     x0,a
+        move    r3,x0
+        add     x0,a
+        move    r4,x0
+        add     x0,a
+        move    r5,x0
+        add     x0,a
+        asr     #3,a,a                  ; the sum x 5 / 32: six in step just reach 0.94
+        move    a,x0
+        asr     #2,a,a
+        add     x0,a
+        sub     b,a                     ; the low-pass
+        move    a,x0
+        mpy     x0,x1,a
+        add     b,a
+        tfr     a,b
+        move    a,x0
+        mpy     x0,y1,a                 ; x the envelope
+        move    a,y:(r7)+
+END_SAW:
+        bra     SAVE
+LOOP_PULS:
+        do      #32,END_PULS
+        move    (r0)+n0
+        move    (r1)+n1
+        move    (r2)+n2
+        move    (r3)+n3
+        move    (r4)+n4
+        move    (r5)+n5
+        move    r0,a                    ; each pulse is -1/8 or 0
+        and     #>$800000,a
+        asr     #3,a,a
+        move    a,y0
+        move    r1,a
+        and     #>$800000,a
+        asr     #3,a,a
+        add     y0,a
+        move    a,y0
+        move    r2,a
+        and     #>$800000,a
+        asr     #3,a,a
+        add     y0,a
+        move    a,y0
+        move    r3,a
+        and     #>$800000,a
+        asr     #3,a,a
+        add     y0,a
+        move    a,y0
+        move    r4,a
+        and     #>$800000,a
+        asr     #3,a,a
+        add     y0,a
+        move    a,y0
+        move    r5,a
+        and     #>$800000,a
+        asr     #3,a,a
+        add     y0,a
+        add     #>$300000,a             ; six pulses, centred: -0.375 ... 0.375
+        move    a,x0
+        asr     #2,a,a
+        add     x0,a                    ; x 1.25
+        sub     b,a                     ; the low-pass
+        move    a,x0
+        mpy     x0,x1,a
+        add     b,a
+        tfr     a,b
+        move    a,x0
+        mpy     x0,y1,a                 ; x the envelope
+        move    a,y:(r7)+
+END_PULS:
+        bra     SAVE
+LOOP_FOLD:
+        do      #32,END_FOLD
+        move    (r0)+n0
+        move    (r1)+n1
+        move    (r2)+n2
+        move    (r3)+n3
+        move    (r4)+n4
+        move    (r5)+n5
+        move    r0,a
+        move    r1,x0
+        add     x0,a
+        move    r2,x0
+        add     x0,a
+        move    r3,x0
+        add     x0,a
+        move    r4,x0
+        add     x0,a
+        move    r5,x0
+        add     x0,a
+        asr     #3,a,a                  ; the sum x 5 / 32: six in step just reach 0.94
+        move    a,x0
+        asr     #2,a,a
+        add     x0,a
+        move    a,x0                    ; x, folded: 0.5 - |1.5 x|
+        asr     a
+        add     x0,a
+        abs     a
+        neg     a
+        add     #>$400000,a
+        move    y:(r6+20),x0            ; no DC: a high-pass at 14 Hz
+        sub     x0,a
+        move    a,y0
+        asr     #9,a,a
+        add     x0,a
+        move    a,y:(r6+20)
+        move    y0,a
+        sub     b,a                     ; the low-pass
+        move    a,x0
+        mpy     x0,x1,a
+        add     b,a
+        tfr     a,b
+        move    a,x0
+        mpy     x0,y1,a                 ; x the envelope
+        move    a,y:(r7)+
+END_FOLD:
+        bra     SAVE
+LOOP_XOR:
+        do      #32,END_XOR
+        move    (r0)+n0
+        move    (r1)+n1
+        move    (r2)+n2
+        move    (r3)+n3
+        move    (r4)+n4
+        move    (r5)+n5
+        move    r0,a                    ; neighbours mixed at one bit: a ring mod, three pairs
+        move    r1,x0
+        eor     x0,a
+        move    a1,y0
+        move    r2,a
+        move    r3,x0
+        eor     x0,a
+        move    a1,a
+        asr     #2,a,a
+        move    a,x0
+        move    y0,a
+        asr     #2,a,a
+        add     x0,a
+        move    a,y0
+        move    r4,a
+        move    r5,x0
+        eor     x0,a
+        move    a1,a
+        asr     #2,a,a
+        add     y0,a
+        move    a,x0
+        asr     #2,a,a
+        add     x0,a                    ; x 1.25
+        move    y:(r6+20),x0            ; no DC: a high-pass at 14 Hz
+        sub     x0,a
+        move    a,y0
+        asr     #9,a,a
+        add     x0,a
+        move    a,y:(r6+20)
+        move    y0,a
+        sub     b,a                     ; the low-pass
+        move    a,x0
+        mpy     x0,x1,a
+        add     b,a
+        tfr     a,b
+        move    a,x0
+        mpy     x0,y1,a                 ; x the envelope
+        move    a,y:(r7)+
+END_XOR:
+        bra     SAVE
+SAVE:
+        move    r0,y:(r6+9)
+        move    r1,y:(r6+10)
+        move    r2,y:(r6+11)
+        move    r3,y:(r6+12)
+        move    r4,y:(r6+21)
+        move    r5,y:(r6+22)
+        move    b,y:(r6+16)
+        rts
+
+        endsec

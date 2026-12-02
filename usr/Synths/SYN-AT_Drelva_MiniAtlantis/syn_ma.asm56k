@@ -1,0 +1,425 @@
+; SYN-MA: the Mini Atlantis voice (after the SH-101) for one Machinedrum
+; track, played by hand; the notes can be held to a scale (2026-11-12).
+;
+; A saw and a pulse with a square one octave below go through a resonant
+; 12 dB low-pass; one falling envelope sets the level and opens the filter.
+; With SCAL on OFF, PTCH is the pitch of the Machinedrum as it is. With a
+; scale, PTCH goes to the nearest semitone and from there to the note of the
+; scale at or below it, counted from KEY.
+;
+; Y:(r6+1) PTCH  increment P; frequency = P x 44,100 / 2^21
+; Y:(r6+2) SCAL  0...127, twelve settings to each: off, every semitone, then
+;                the nine scales (see SCALE); Y:(r6+17) holds which, 0...10
+; Y:(r6+3) KEY   C...B, ten or eleven settings to each; Y:(r6+18) holds which
+; Y:(r6+4) WAVE  saw ... pulse; the square below comes in over the first half
+; Y:(r6+5) CUT   low-pass, Q23
+; Y:(r6+6) RES   resonance, Q23
+; Y:(r6+7) ENV   how far the envelope opens the low-pass, Q23
+; Y:(r6+8) DEC   level multiplier per sample, Q23
+; Y:(r6+9)  phase (one cycle of the square below = 2^24)
+; Y:(r6+10) level              Y:(r6+11) level, smoothed per sample
+; Y:(r6+12) filter envelope    Y:(r6+13) the increment P that sounds
+; Y:(r6+14) band-pass          Y:(r6+15) level, smoothed per block
+; Y:(r6+16) low-pass coefficient
+; X:(r6+0) low-pass
+
+        section SYN_MA
+
+INIT:
+        clr     a
+        move    a,y:(r6+9)
+        move    a,y:(r6+10)             ; silent until the first trigger
+        move    a,y:(r6+11)
+        move    a,y:(r6+12)
+        move    a,y:(r6+13)
+        move    a,y:(r6+14)
+        move    a,y:(r6+15)
+        move    a,y:(r6+16)
+        move    a,x:(r6+0)
+        rts
+
+TRIG:
+        move    #>$7fffff,x0
+        move    x0,y:(r6+10)
+        move    x0,y:(r6+12)
+        rts
+
+; Half the frequency ratio of semitone B1 (0...11) in A1.
+RATIO:
+        move    #>$400000,a             ; half the ratio of semitone 0
+        move    #>$43ce3e,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$47d66b,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$4c1bf8,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$50a28c,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$556e04,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$5a827a,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$5fe443,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$6597fb,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$6ba27e,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$7208f8,x0
+        sub     #1,b
+        teq     x0,a
+        move    #>$78d0e0,x0
+        sub     #1,b
+        teq     x0,a
+        rts
+
+; The notes of scale B1 (0 = MIN) in A1: bit n is the note n semitones above
+; the key.
+SCALE:
+        move    #>$0005ad,a             ; MIN: 0 2 3 5 7 8 10
+        move    #>$0005ab,x0            ; PHRY: 0 1 3 5 7 8 10
+        sub     #1,b
+        teq     x0,a
+        move    #>$0009ad,x0            ; HARM: 0 2 3 5 7 8 11
+        sub     #1,b
+        teq     x0,a
+        move    #>$0005b3,x0            ; PHRD: 0 1 4 5 7 8 10
+        sub     #1,b
+        teq     x0,a
+        move    #>$0006ad,x0            ; DOR: 0 2 3 5 7 9 10
+        sub     #1,b
+        teq     x0,a
+        move    #>$00056b,x0            ; LOC: 0 1 3 5 6 8 10
+        sub     #1,b
+        teq     x0,a
+        move    #>$0004a9,x0            ; PENT: 0 3 5 7 10
+        sub     #1,b
+        teq     x0,a
+        move    #>$000081,x0            ; R5: 0 7
+        sub     #1,b
+        teq     x0,a
+        move    #>$000083,x0            ; DARK: 0 1 7
+        sub     #1,b
+        teq     x0,a
+        rts
+
+; The envelope multiplier for DEC = B (a fraction, setting / 128) in A: 1 - k,
+; where k is A on entry (the step at 10 ms) times 2^-(B log2 217.6); from 126.5 it holds.
+DECAY:
+        move    #>$7e8000,x0
+        cmp     x0,b
+        bge     <DECAY_HOLD
+        asl     a                       ; 2 K, as the shift below is one more
+        move    a,y1
+        move    b1,x0
+        move    #>$7c3e35,y0                 ; log2(B) / 8
+        mpy     x0,y0,a                 ; y / 8
+        move    a1,b
+        lsr     #20,b                   ; n = the whole part of y
+        add     #1,b
+        and     #>$0fffff,a
+        lsl     #3,a                    ; f = the rest
+        move    a1,x0
+        move    #>$7fffff,a
+        sub     x0,a                    ; g = 1 - f
+        move    a1,x0
+        move    #>$04f3ce,a             ; 2^g / 2 = 0.5 + g (c1 + g (c2 + g c3)) / 2
+        move    a,y0
+        mpy     x0,y0,a
+        add     #>$0e8630,a
+        move    a,y0
+        mpy     x0,y0,a
+        add     #>$2c81ed,a
+        move    a,y0
+        mpy     x0,y0,a
+        add     #>$400000,a
+        move    a,x0
+        mpy     x0,y1,a                 ; 2 K x 2^g / 2 = K x 2^(1 - f)
+        move    b1,x0
+        rep     x0                      ; / 2^(n + 1), never a count of 0
+        asr     a
+        move    a,x0
+        move    #>$7fffff,a
+        sub     x0,a
+        rts
+DECAY_HOLD:
+        move    #>$7fffff,a
+        rts
+
+RENDER:
+        move    y:(r6+2),x0             ; SCAL: twelve settings to each scale
+        move    #>699051,y0             ; 2^23 / 12
+        mpy     x0,y0,a
+        move    a1,y:(r6+17)
+        move    y:(r6+3),x0             ; KEY: ten or eleven settings to each
+        move    #>786432,y0             ; 3/32
+        mpy     x0,y0,a
+        move    a1,y:(r6+18)
+        ; The note. SCAL 0 plays PTCH as it is.
+        move    y:(r6+1),a
+        move    y:(r6+17),b
+        tst     b
+        beq     NOTE_SET
+        ; The octave: P is doubled until it lies in the top one, which starts
+        ; a quarter tone below C8.
+        move    #>$05e6e8,x0
+        cmp     x0,a
+        tgt     x0,a
+        move    #>0,r2
+        move    #>$02f374,x0
+OCT_LOOP:
+        do      #9,OCT_END
+        cmp     x0,a
+        bge     <OCT_NEXT
+        asl     a
+        move    (r2)+
+OCT_NEXT:
+        nop
+OCT_END:
+        ; The nearest semitone, 0...11 above C.
+        clr     b
+        move    #>1,y0
+        move    #>$032060,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>2,y0
+        move    #>$034ff8,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>3,y0
+        move    #>$038264,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>4,y0
+        move    #>$03b7d0,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>5,y0
+        move    #>$03f069,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>6,y0
+        move    #>$042c60,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>7,y0
+        move    #>$046be7,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>8,y0
+        move    #>$04af36,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>9,y0
+        move    #>$04f685,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>10,y0
+        move    #>$054211,x0
+        cmp     x0,a
+        tge     y0,b
+        move    #>11,y0
+        move    #>$05921c,x0
+        cmp     x0,a
+        tge     y0,b
+        move    b1,r0
+        move    y:(r6+17),a
+        sub     #1,a
+        beq     <SNAP_SET               ; CHRO: every semitone
+        ; The semitone above the key falls to the nearest note of the scale
+        ; at or below it.
+        move    y:(r6+18),x0
+        sub     x0,b
+        bge     <SNAP_KEY
+        add     #12,b
+SNAP_KEY:
+        move    b1,x1
+        move    a1,b
+        sub     #1,b
+        bsr     SCALE
+        move    a1,y1
+        move    x1,b
+SNAP_LOOP:
+        do      #11,SNAP_END
+        tst     b
+        beq     <SNAP_NEXT
+        move    b1,x0
+        move    y1,a
+        rep     x0
+        lsr     a
+        and     #>1,a
+        bne     <SNAP_NEXT
+        sub     #1,b
+SNAP_NEXT:
+        nop
+        nop                             ; DSP56300FM A.3.1: no branch 2 words before a DO loop end (2026-11-17)
+SNAP_END:
+        move    x1,a
+        sub     b,a                     ; how many semitones it fell
+        move    r0,b
+        sub     a,b
+        bge     <SNAP_SET
+        add     #12,b                   ; into the octave below
+        move    (r2)+
+SNAP_SET:
+        bsr     RATIO
+        move    a1,y0
+        move    #>$030997,x0            ; C8
+        mpy     x0,y0,a
+        asl     a
+        move    r2,b
+        tst     b
+        beq     <NOTE_SET
+        move    b1,x0
+        rep     x0
+        asr     a
+NOTE_SET:
+        move    a1,y:(r6+13)
+        asl     #2,a,a                  ; step = 4 x P: the square below
+        move    a1,n1
+
+        move    r6,r4                   ; low-pass
+        move    r6,r3
+        move    #14,n3
+        nop
+        move    (r3)+n3                 ; band-pass
+
+        ; The level, smoothed per block, then per sample.
+        move    y:(r6+10),a
+        move    y:(r6+15),b
+        sub     b,a
+        asr     #2,a,a
+        add     b,a
+        move    a,y:(r6+15)
+        move    a,n0
+
+        ; Low-pass coefficient = 0.012 + 0.6 x CUT^2 + 0.6 x ENV x envelope,
+        ; at most 0.85.
+        move    y:(r6+5),x0
+        mpy     x0,x0,a
+        move    a,x0
+        move    #>$4ccccd,y0
+        mpy     x0,y0,a
+        add     #>$018937,a
+        move    y:(r6+12),x0
+        move    y:(r6+7),y0
+        mpy     x0,y0,b
+        move    b,x0
+        move    #>$4ccccd,y0
+        mac     x0,y0,a
+        move    #>$6ccccd,y0
+        cmp     y0,a
+        tgt     y0,a
+        move    y:(r6+16),b             ; it moves there over a few ms
+        sub     b,a
+        asr     #2,a,a
+        add     b,a
+        move    a,y:(r6+16)
+
+        ; The level falls by DEC per block (10 ms ... 2 s), the filter envelope twice as fast.
+        move    y:(r6+8),b
+        move    #>$08f582,a
+        bsr     DECAY
+        move    a,y0
+        move    y:(r6+10),x0
+        mpy     x0,y0,a
+        move    a,y:(r6+10)
+        move    y:(r6+12),x0
+        mpy     x0,y0,a
+        move    a,x0
+        mpy     x0,y0,a
+        move    a,y:(r6+12)
+
+        ; Damping = 1 - 0.92 x RES; a resonant filter gets less input.
+        move    y:(r6+6),x0
+        move    #>$75c28f,y0
+        mpy     x0,y0,a
+        move    #>$7fffff,b
+        sub     a,b
+        move    b,x0
+        move    b,n3                    ; the damping, kept for the loop
+        move    #>$19999a,y0
+        mpy     x0,y0,a
+        add     #>$133333,a
+        move    a,x0                    ; input gain
+        move    y:(r6+4),y0             ; WAVE
+        mpy     x0,y0,a
+        move    x0,b
+        sub     a,b
+        move    b,n4                    ; saw
+        move    a,y1
+        move    #>$4ccccd,x1
+        mpy     y1,x1,b
+        move    b,n2                    ; pulse
+        move    y0,a
+        move    #>$400000,x1
+        cmp     x1,a
+        tgt     x1,a
+        move    a,y0
+        mpy     x0,y0,a
+        move    a,n5                    ; the square below
+
+        move    n3,y1
+        move    y:(r6+16),x1
+        move    y:(r6+9),r1
+        move    y:(r6+11),r5
+
+BLOCK_LOOP:
+        do      #32,SAMPLE_END
+        move    (r1)+n1
+        move    n5,b                    ; the square below
+        move    r1,a
+        tst     a
+        bpl     <SUB_UP
+        neg     b
+SUB_UP:
+        asl     a
+        move    a1,x0                   ; the saw, an octave above it
+        move    n4,y0
+        mac     x0,y0,b
+        move    n2,y0                   ; the pulse
+        move    x0,a
+        tst     a
+        bpl     <PULSE_UP
+        sub     y0,b
+        bra     <PULSE_END
+PULSE_UP:
+        add     y0,b
+PULSE_END:
+        move    y:(r3),y0               ; band
+        move    x:(r4),a
+        mac     x1,y0,a                 ; low += f x band
+        move    a,x:(r4)
+        sub     a,b
+        mpy     y1,y0,a
+        sub     a,b                     ; high = in - low - damping x band
+        move    b,x0
+        mpy     x1,x0,a
+        add     y0,a                    ; band += f x high
+        move    a,y:(r3)
+        move    r5,a                    ; the level gets there over about 6 ms,
+        move    n0,b                    ; so a new note does not click
+        sub     a,b
+        asr     #7,b,b
+        add     b,a
+        move    a1,r5
+        move    a1,y0
+        move    x:(r4),x0
+        mpy     x0,y0,a
+        asl     a                       ; the move below clips
+        move    a,y:(r7)+
+SAMPLE_END:
+        move    r1,y:(r6+9)
+        move    r5,y:(r6+11)
+        rts
+
+        endsec

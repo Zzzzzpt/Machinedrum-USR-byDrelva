@@ -1,0 +1,143 @@
+{
+  "id": "pt.rafa.usr.syn-rb",
+  "display_name": "SISMO RUMBLE",
+  "category": "DRV",
+  "short_label": "SI",
+  "tonal": false,
+  "neighbour": true,
+  "retrigger": "continuous",
+  "machine_version": "0.9",
+  "params": [
+    {
+      "name": "PTCH",
+      "default": 48,
+      "transform": "index"
+    },
+    {
+      "name": "TAIL",
+      "default": 64,
+      "transform": "decay"
+    },
+    {
+      "name": "WEIG",
+      "default": 64,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "GRIT",
+      "default": 45,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "BRT",
+      "default": 48,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "PUMP",
+      "default": 90,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "GRV",
+      "default": 18,
+      "transform": "index",
+      "value_text": [
+        {
+          "min": 0,
+          "max": 11,
+          "text": "TRIG"
+        },
+        {
+          "min": 12,
+          "max": 23,
+          "text": "ROLL"
+        },
+        {
+          "min": 24,
+          "max": 35,
+          "text": "OFFB"
+        },
+        {
+          "min": 36,
+          "max": 47,
+          "text": "GALL"
+        },
+        {
+          "min": 48,
+          "max": 59,
+          "text": "TRIP"
+        },
+        {
+          "min": 60,
+          "max": 71,
+          "text": "WARE"
+        },
+        {
+          "min": 72,
+          "max": 83,
+          "text": "EV4"
+        },
+        {
+          "min": 84,
+          "max": 95,
+          "text": "EV8"
+        },
+        {
+          "min": 96,
+          "max": 107,
+          "text": "EV16"
+        },
+        {
+          "min": 108,
+          "max": 119,
+          "text": "EV32"
+        },
+        {
+          "min": 120,
+          "max": 127,
+          "text": "RND"
+        }
+      ]
+    },
+    {
+      "name": "VAR",
+      "default": 0,
+      "transform": "index",
+      "value_text": [
+        {
+          "value": 0,
+          "text": "-"
+        },
+        {
+          "value": 1,
+          "text": "2BAR"
+        },
+        {
+          "value": 2,
+          "text": "4BAR"
+        },
+        {
+          "value": 3,
+          "text": "8BAR"
+        }
+      ]
+    }
+  ],
+  "program": {
+    "x_workset_words": 2,
+    "y_workset_words": 46,
+    "relocations": [
+      "BLOCK_LOOP",
+      "PEAK_LOOP",
+      "FIRE_LOOP",
+      "TAIL_LOOP"
+    ],
+    "imports": [
+      {
+        "symbol": "SINE_READ",
+        "abi_symbol": 1
+      }
+    ]
+  }
+}

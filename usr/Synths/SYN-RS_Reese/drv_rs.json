@@ -1,0 +1,184 @@
+{
+  "id": "pt.rafa.usr.drv-rs",
+  "display_name": "REESE",
+  "category": "DRV",
+  "short_label": "RS",
+  "tonal": false,
+  "machine_version": "0.4",
+  "params": [
+    {
+      "name": "PTCH",
+      "default": 48,
+      "transform": "index",
+      "max": 127
+    },
+    {
+      "name": "SCAL",
+      "default": 0,
+      "transform": "index",
+      "value_text": [
+        {
+          "min": 0,
+          "max": 11,
+          "text": "OFF"
+        },
+        {
+          "min": 12,
+          "max": 23,
+          "text": "CHRO"
+        },
+        {
+          "min": 24,
+          "max": 35,
+          "text": "MIN"
+        },
+        {
+          "min": 36,
+          "max": 47,
+          "text": "PHRY"
+        },
+        {
+          "min": 48,
+          "max": 59,
+          "text": "HARM"
+        },
+        {
+          "min": 60,
+          "max": 71,
+          "text": "PHRD"
+        },
+        {
+          "min": 72,
+          "max": 83,
+          "text": "DOR"
+        },
+        {
+          "min": 84,
+          "max": 95,
+          "text": "LOC"
+        },
+        {
+          "min": 96,
+          "max": 107,
+          "text": "PENT"
+        },
+        {
+          "min": 108,
+          "max": 119,
+          "text": "R5"
+        },
+        {
+          "min": 120,
+          "max": 127,
+          "text": "DARK"
+        }
+      ]
+    },
+    {
+      "name": "KEY",
+      "default": 80,
+      "transform": "index",
+      "value_text": [
+        {
+          "min": 0,
+          "max": 10,
+          "text": "C"
+        },
+        {
+          "min": 11,
+          "max": 21,
+          "text": "C#"
+        },
+        {
+          "min": 22,
+          "max": 31,
+          "text": "D"
+        },
+        {
+          "min": 32,
+          "max": 42,
+          "text": "D#"
+        },
+        {
+          "min": 43,
+          "max": 53,
+          "text": "E"
+        },
+        {
+          "min": 54,
+          "max": 63,
+          "text": "F"
+        },
+        {
+          "min": 64,
+          "max": 74,
+          "text": "F#"
+        },
+        {
+          "min": 75,
+          "max": 85,
+          "text": "G"
+        },
+        {
+          "min": 86,
+          "max": 95,
+          "text": "G#"
+        },
+        {
+          "min": 96,
+          "max": 106,
+          "text": "A"
+        },
+        {
+          "min": 107,
+          "max": 117,
+          "text": "A#"
+        },
+        {
+          "min": 118,
+          "max": 127,
+          "text": "B"
+        }
+      ]
+    },
+    {
+      "name": "DTUN",
+      "default": 50,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "CUT",
+      "default": 40,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "RES",
+      "default": 40,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "ENV",
+      "default": 40,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "DEC",
+      "default": 110,
+      "transform": "unipolar_q23"
+    }
+  ],
+  "program": {
+    "x_workset_words": 1,
+    "y_workset_words": 21,
+    "relocations": [
+      "BLOCK_LOOP",
+      "SNAP_LOOP"
+    ],
+    "imports": [
+      {
+        "symbol": "SINE_READ",
+        "abi_symbol": 1
+      }
+    ]
+  }
+}

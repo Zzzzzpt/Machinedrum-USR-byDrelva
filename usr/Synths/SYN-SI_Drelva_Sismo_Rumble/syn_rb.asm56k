@@ -1,0 +1,764 @@
+; SYN-RB: a rumble after the Sismo Box with its grooves and its RND built in,
+; for the track after the kick (2026-11-11; EVO and a stronger RND 2026-11-12;
+; v0.5, 2026-11-12: EV plays two fixed variations, RND is the last GRV value;
+; v0.9, 2026-11-19: triggers on 16ths no longer break the beat measure).
+;
+; Put one trigger on every beat. The machine measures the time between two
+; triggers and plays the three 16ths in between by itself, at the levels of
+; the chosen groove (GRV). Each step starts a falling sine burst; it goes
+; through two low-passes that a strong step opens further, is saturated,
+; and loses its top again. The track before this one is listened to: its
+; level pushes the rumble down, and it comes back slowly.
+; A trigger later than a beat and a half after the last one is beat 1 of
+; bar 1. GRV 0 plays only the triggers.
+; VAR 1...3 changes the last three 16ths of every 2nd, 4th or 8th bar.
+; With GRV on RND, VAR is a seed, after the RND of the Rumble applet: it picks
+; one of the five grooves and a cycle of 8 or 16 steps. Two or four steps off
+; the beat get a level and a tail of their own (the first always turns a hole
+; into a note or a note into a hole), strong and weak steps open the filter
+; further apart, and WEIG, GRIT, BRT and PUMP lean up or down by a quarter.
+; EV4, EV8, EV16 and EV32 play two fixed variations in turn, each for 4, 8,
+; 16 or 32 bars: A is what RND plays with the same VAR, B keeps its groove
+; and its cycle and changes other steps. A pattern start begins with A.
+;
+; Y:(r6+1) PTCH  0...127: f = G0 (24.5 Hz) x 2^(PTCH / 48), to 153 Hz; a note every 4
+; Y:(r6+2) TAIL  burst multiplier per sample, Q23
+; Y:(r6+3) WEIG  how open the low-passes are, Q23
+; Y:(r6+4) GRIT  saturation, Q23: gain 1x ... 4x
+; Y:(r6+5) BRT   top kept after the saturation, Q23
+; Y:(r6+6) PUMP  how far the track before pushes it down, Q23
+; Y:(r6+7) GRV   0 = triggers only, 1...5 = groove, 6...9 = EV4, EV8, EV16, EV32,
+;                10 = RND
+; Y:(r6+8) VAR   0 = none, 1...3 = phrase of 2, 4, 8 bars; the seed from EV4 on
+; Y:(r6+9)  phase              Y:(r6+10) burst level
+; Y:(r6+11) burst, smoothed    Y:(r6+12) the push, 0...1
+; Y:(r6+13) gain               Y:(r6+14) low-pass 2
+; Y:(r6+15) blocks since the trigger     Y:(r6+16) blocks per 16th
+; Y:(r6+17) blocks to the next 16th      Y:(r6+18) 16ths still to play
+; Y:(r6+19) beat, 0...255      Y:(r6+20) level of this step
+; Y:(r6+21) 1 on the last beat of a phrase
+; Y:(r6+22) the groove RND picked        Y:(r6+23) its cycle - 1: 7 or 15
+; Y:(r6+24...27) the steps RND changes   Y:(r6+28...31) their levels, 0...63
+; Y:(r6+32...35) half of what WEIG, GRIT, BRT and PUMP are multiplied by
+; Y:(r6+36) random number state
+; Y:(r6+37) low-pass coefficient      Y:(r6+38) burst, smoothed per block
+; Y:(r6+39) tail of this step: 4 longer, 5 as set, 6 shorter
+; Y:(r6+40...43) the tails of the steps RND changes
+; Y:(r6+44) 0 = variation A, 1 = variation B
+; Y:(r6+45) GRV 0...10: the encoder gives twelve settings to each
+; X:(r6+0) low-pass 1          X:(r6+1) top cut
+
+        section SYN_RB
+
+INIT:
+        movec   #>$ffffff,m0            ; only RENDER is promised linear addressing
+        movec   #>$ffffff,m1
+        movec   #>$ffffff,m2
+        move    y:(r6+7),x0             ; GRV: twelve settings to each
+        move    #>699051,y0             ; 2^23 / 12
+        mpy     x0,y0,a
+        move    a1,y:(r6+45)
+        clr     a
+        move    a,y:(r6+9)
+        move    a,y:(r6+10)             ; silent until the first trigger
+        move    a,y:(r6+11)
+        move    a,y:(r6+12)
+        move    a,y:(r6+14)
+        move    a,y:(r6+17)
+        move    a,y:(r6+18)
+        move    a,y:(r6+19)
+        move    a,y:(r6+20)
+        move    a,y:(r6+21)
+        move    a,y:(r6+37)
+        move    a,y:(r6+38)
+        move    a,y:(r6+44)
+        move    a,x:(r6+0)
+        move    #>5,x0
+        move    x0,y:(r6+39)
+        move    a,x:(r6+1)
+        move    #>$7fffff,x0
+        move    x0,y:(r6+13)
+        move    #>$100000,x0
+        move    x0,y:(r6+15)            ; the first trigger is beat 1
+        move    #>152,x0
+        move    x0,y:(r6+16)            ; a 16th at 136 BPM until two triggers came
+        move    #>0,r2
+        nop
+INIT_SEED:
+        move    r2,a
+        bsr     SEED
+        move    r2,a
+        add     #1,a
+        move    a1,r2
+        move    #>6,x0
+        cmp     x0,a
+        bne     <INIT_SEED
+        rts
+
+TRIG:
+        movec   #>$ffffff,m0            ; only RENDER is promised linear addressing
+        movec   #>$ffffff,m1
+        movec   #>$ffffff,m2
+        move    y:(r6+7),x0             ; GRV: twelve settings to each
+        move    #>699051,y0             ; 2^23 / 12
+        mpy     x0,y0,a
+        move    a1,y:(r6+45)
+        ; v0.9: only a gap that can be a beat (50...200 BPM, 413...1654 blocks)
+        ; sets the 16th. Triggers on 16ths (a bass line on this track) used to
+        ; shrink it to a quarter of a 16th, and the next kit, with a trigger per
+        ; beat, then saw every beat as "too late" and never measured again.
+        move    y:(r6+15),a             ; blocks since the last trigger
+        move    y:(r6+16),x0
+        move    x0,b
+        asl     b
+        add     x0,b
+        asl     b                       ; a beat and a half
+        cmp     b,a
+        ble     <TRIG_NEAR
+        move    #>103,b                 ; later than a beat and a half: bar 1,
+        cmp     x0,b                    ; unless the 16th is shorter than one
+        ble     <TRIG_FIRST             ; at 200 BPM and this gap can be a beat
+        move    #>413,b
+        cmp     b,a
+        blt     <TRIG_FIRST
+        move    #>1654,b
+        cmp     b,a
+        bgt     <TRIG_FIRST
+        bra     <TRIG_SET
+TRIG_NEAR:
+        move    #>413,b                 ; closer than a beat at 200 BPM: a 16th
+        cmp     b,a                     ; trigger, the 16th stays as it was
+        blt     <TRIG_NEXT
+TRIG_SET:
+        asr     #2,a,a
+        move    a1,y:(r6+16)            ; a 16th is a quarter of it
+TRIG_NEXT:
+        move    y:(r6+19),a
+        add     #1,a
+        and     #>255,a                 ; the beat, 0...255
+        bra     <TRIG_BEAT
+TRIG_FIRST:
+        clr     a
+TRIG_BEAT:
+        move    a1,y:(r6+19)
+        ; EV: variation B while the bit of 16, 32, 64 or 128 beats is set.
+        move    a1,x1
+        clr     a
+        move    y:(r6+45),b
+        sub     #6,b                    ; 0...3 = EV4...EV32
+        blt     <TRIG_AB
+        move    #>4,x0
+        cmp     x0,b
+        bge     <TRIG_AB                ; RND stays on A
+        add     #1,b
+        move    b1,x0
+        move    #>8,a
+        rep     x0
+        asl     a
+        clr     b
+        move    #>1,y0
+        and     x1,a
+        tne     y0,b
+        tfr     b,a
+TRIG_AB:
+        move    a1,y:(r6+44)
+        clr     b
+        move    b,y:(r6+15)
+        move    y:(r6+16),x0
+        move    x0,y:(r6+17)
+        ; Three 16ths follow, unless GRV is 0.
+        move    y:(r6+45),a
+        tst     a
+        beq     <TRIG_COUNT
+        move    #>3,b
+TRIG_COUNT:
+        move    b1,y:(r6+18)
+        ; The last beat of a phrase: beat & mask = mask, mask = (4 << VAR) - 1.
+        clr     b
+        move    #>6,x0
+        cmp     x0,a
+        bge     <TRIG_FORM              ; from EV4 on, VAR is the seed
+        move    y:(r6+8),a
+        tst     a
+        beq     <TRIG_FORM
+        move    #>3,x0
+        cmp     x0,a
+        bgt     <TRIG_FORM
+        move    a1,x0
+        move    #>4,a
+        rep     x0
+        asl     a
+        sub     #1,a
+        move    a1,x0
+        move    y:(r6+19),a
+        and     x0,a
+        move    #>1,y0
+        cmp     x0,a
+        teq     y0,b
+TRIG_FORM:
+        move    b1,y:(r6+21)
+        clr     a                       ; the beat itself is step 0
+        bsr     FIRE
+        rts
+
+; The four levels of groove B1 (0...4) in A1, 6 bits each, the first on top.
+GROOVE:
+        move    #>$fecdac,a             ; Roll      63 44 54 44
+        move    #>$5a3ff2,x0            ; OffBt     22 35 63 50
+        sub     #1,b
+        teq     x0,a
+        move    #>$e49dbf,x0            ; Gallop    57  9 54 63
+        sub     #1,b
+        teq     x0,a
+        move    #>$83f9bc,x0            ; Tripl     32 63 38 60
+        sub     #1,b
+        teq     x0,a
+        move    #>$67fbf6,x0            ; Wareh     25 63 47 54
+        sub     #1,b
+        teq     x0,a
+        rts
+
+; Starts the burst of step A1 (0...3) of the beat at the level of the groove.
+FIRE:
+        move    a1,n2
+        move    y:(r6+45),b              ; GRV
+        tst     b
+        beq     FIRE_FULL
+        move    #>6,x0
+        cmp     x0,b
+        bge     <FIRE_PICKED
+        sub     #1,b
+        bsr     <GROOVE
+        bra     <FIRE_WORD
+FIRE_PICKED:
+        move    y:(r6+22),a
+FIRE_WORD:
+        move    a1,x0
+        clr     a
+        move    x0,a0
+        move    n2,b
+        add     #1,b
+        move    b1,x0
+        asl     b
+        add     x0,b
+        asl     b                       ; 6 x (step + 1) bits
+        move    b1,x0
+        rep     x0
+        asl     a
+        and     #>$3f,a
+        move    a1,a
+        ; On the last beat of a phrase the 16ths swap strong and weak a little.
+        move    y:(r6+21),b
+        tst     b
+        beq     <FIRE_MOVES
+        move    n2,b
+        tst     b
+        beq     <FIRE_MOVES
+        move    #>45,x0
+        cmp     x0,a
+        blt     <FIRE_WEAK
+        sub     #12,a
+        bra     <FIRE_MOVES
+FIRE_WEAK:
+        add     #17,a
+FIRE_MOVES:
+        ; From EV4 on, a step on the list takes its own level and tail.
+        move    #>5,x0
+        move    x0,y:(r6+39)            ; the tail of this step: as set
+        move    y:(r6+45),b
+        move    #>6,x0
+        cmp     x0,b
+        blt     <FIRE_LEVEL
+        move    a1,x1                   ; the level of the groove
+        move    y:(r6+19),b
+        and     #>3,b
+        asl     #2,b,b
+        move    n2,x0
+        add     x0,b
+        move    y:(r6+23),x0
+        and     x0,b
+        move    b1,y1                   ; the step within the cycle
+        move    r6,r0
+        move    #24,n0
+        move    r6,r1
+        move    #40,n1
+        move    (r0)+n0
+        move    (r1)+n1
+        move    #4,n0
+FIRE_LOOP:
+        do      #4,FIRE_MOVED
+        move    y:(r0),b
+        cmp     y1,b
+        bne     <FIRE_NEXT
+        move    y:(r0+n0),x1            ; its level
+        move    y:(r1),b
+        move    b,y:(r6+39)             ; and its tail
+FIRE_NEXT:
+        move    (r0)+
+        move    (r1)+
+FIRE_MOVED:
+        move    x1,a
+        tst     a
+        bne     <FIRE_LEVEL
+        rts                             ; a hole: the step before rings on
+FIRE_LEVEL:
+        asl     #17,a,a
+        bra     <FIRE_SET
+FIRE_FULL:
+        move    #>$7fffff,a
+FIRE_SET:
+        move    a,y:(r6+20)
+        move    a,y:(r6+10)
+        rts
+
+; The next random number: X1 is the state, X0 the result, 0...1.
+RAND:
+        move    #>$41c64d,y0
+        mpy     x1,y0,a
+        asr     a
+        move    a0,a
+        add     #>$003039,a
+        move    a1,x1
+        lsr     a
+        move    a1,x0
+        rts
+
+; What the seed decides, in six parts (A1 = 0...5), one per block after a
+; beat, so no block pays for all of it. Without RND nothing moves.
+SEED:
+        move    y:(r6+45),b
+        move    #>6,x0
+        cmp     x0,b
+        bge     <SEED_RND
+        tst     a
+        bne     <SEED_END
+        move    r6,r0
+        move    #24,n0
+        nop
+        move    (r0)+n0                 ; the list of moved steps
+        move    #>$ffffff,x0            ; no step moves
+        rep     #4
+        move    x0,y:(r0)+
+        move    #4,n0
+        move    #>$400000,x0            ; and the four controls are as set
+        move    (r0)+n0
+        rep     #4
+        move    x0,y:(r0)+
+SEED_END:
+        rts
+SEED_RND:
+        move    y:(r6+36),x1            ; where the random numbers are
+        move    a1,n1
+        tst     a
+        bne     <SEED_LATER
+        ; Part 0: the groove and its cycle.
+        move    y:(r6+8),a              ; VAR
+        and     #>$7f,a
+        move    a1,x0
+        move    #>$3779b9,y0
+        mpy     x0,y0,a
+        move    a0,a
+        add     #>$5a5a5b,a
+        move    a1,x1
+        bsr     <RAND
+        bsr     <RAND
+        move    #>5,y0
+        mpy     x0,y0,b                 ; B1 = one of 5 grooves
+        move    b1,b
+        bsr     GROOVE
+        move    a1,y:(r6+22)
+        bsr     <RAND
+        move    x0,b
+        move    #>$400000,y1
+        move    #>7,a
+        move    #>15,x0
+        cmp     y1,b
+        tge     x0,a
+        move    a1,y:(r6+23)            ; a cycle of 8 or 16 steps
+        move    y:(r6+44),a
+        tst     a
+        beq     <SEED_SAVE
+        move    x1,a                    ; variation B: the same groove and cycle,
+        add     #>$2b7e15,a             ; other random numbers from here on
+        move    a1,x1
+        bsr     <RAND
+        bra     <SEED_SAVE
+SEED_LATER:
+        move    #>5,x0
+        cmp     x0,a
+        beq     <SEED_LEAN
+        ; Parts 1...4: a step off the beat gets a level and a tail of its own,
+        ; two steps on a cycle of 8, four on a cycle of 16. Part 1 always
+        ; turns a hole into a note or a note into a hole.
+        move    r6,r0
+        move    n1,n0
+        nop
+        move    (r0)+n0
+        move    #23,n0
+        nop
+        move    (r0)+n0                 ; r0 = r6 + 23 + part
+        bsr     <RAND
+        move    #>16,y0
+        mpy     x0,y0,a
+        move    y:(r6+23),x0
+        and     x0,a                    ; a step of the cycle
+        move    a1,b
+        and     #>3,b
+        bne     <SEED_OFF
+        add     #1,a                    ; the beats stay: the step after it
+SEED_OFF:
+        move    a1,r1
+        move    #>$ffffff,x0
+        move    y:(r6+23),b
+        move    #>7,y0
+        cmp     y0,b
+        bne     <SEED_KEEP
+        move    n1,b
+        move    #>3,y0
+        cmp     y0,b
+        tge     x0,a                    ; parts 3 and 4 do nothing on a cycle of 8
+SEED_KEEP:
+        move    a1,y:(r0)
+        move    n1,b
+        move    #>1,y0
+        cmp     y0,b
+        bne     <SEED_LEVEL
+        ; Part 1: the level of that step in the groove decides.
+        move    r1,b
+        and     #>3,b
+        move    y:(r6+22),x0
+        clr     a
+        move    x0,a0
+        add     #1,b
+        move    b1,x0
+        asl     b
+        add     x0,b
+        asl     b                       ; 6 x (step + 1) bits
+        move    b1,x0
+        rep     x0
+        asl     a
+        and     #>$3f,a
+        move    a1,a
+        move    #>16,x0
+        cmp     x0,a
+        bge     <SEED_HOLE
+        bsr     <RAND                   ; a hole becomes a note, 40...62
+        move    #>23,y0
+        mpy     x0,y0,a
+        move    a1,a
+        add     #40,a
+        bra     <SEED_PUT
+SEED_HOLE:
+        clr     a                       ; a note becomes a hole
+        bra     <SEED_PUT
+SEED_LEVEL:
+        bsr     <RAND                   ; parts 2...4: a quarter are holes,
+        clr     a                       ; the rest 16...62
+        move    x0,b
+        move    #>$200000,y0
+        cmp     y0,b
+        blt     <SEED_PUT
+        bsr     <RAND
+        move    #>47,y0
+        mpy     x0,y0,a
+        move    a1,a
+        add     #16,a
+SEED_PUT:
+        move    #4,n0
+        nop
+        move    a1,y:(r0+n0)
+        bsr     <RAND                   ; and its tail: longer, as set, shorter
+        move    #>3,y0
+        mpy     x0,y0,a
+        move    a1,a
+        add     #4,a
+        move    #16,n0
+        nop
+        move    a1,y:(r0+n0)
+        bra     <SEED_SAVE
+SEED_LEAN:
+        ; Part 5: the four controls lean up or down by up to a quarter.
+        move    r6,r0
+        move    #32,n0
+        nop
+        move    (r0)+n0
+        move    #>4,r1
+        nop
+SEED_LEANS:
+        bsr     <RAND
+        move    x0,a
+        asr     #2,a,a
+        add     #>$300000,a             ; half of 0.75...1.25
+        move    a1,y:(r0)+
+        move    r1,a
+        sub     #1,a
+        move    a1,r1
+        bne     <SEED_LEANS
+SEED_SAVE:
+        move    x1,y:(r6+36)
+        rts
+
+RENDER:
+        move    y:(r6+7),x0             ; GRV: twelve settings to each
+        move    #>699051,y0             ; 2^23 / 12
+        mpy     x0,y0,a
+        move    a1,y:(r6+45)
+        ; The built-in 16ths.
+        move    y:(r6+15),a
+        move    #>$100000,x0
+        cmp     x0,a
+        bge     <SEQ_COUNTED
+        add     #1,a
+        move    a1,y:(r6+15)
+        sub     #2,a                    ; in the six blocks after a beat, when
+        blt     <SEQ_COUNTED            ; no step starts, the seed is worked out
+        move    #>5,x0
+        cmp     x0,a
+        bgt     <SEQ_COUNTED
+        bsr     SEED
+SEQ_COUNTED:
+        move    y:(r6+18),a
+        tst     a
+        beq     <SEQ_END
+        move    y:(r6+17),b
+        sub     #1,b
+        move    b1,y:(r6+17)
+        bgt     <SEQ_END
+        sub     #1,a
+        move    a1,y:(r6+18)
+        move    y:(r6+16),x0
+        move    x0,y:(r6+17)
+        move    #>3,b
+        sub     a,b
+        tfr     b,a                     ; step 1, 2, 3
+        bsr     FIRE
+SEQ_END:
+
+        move    r6,r4                   ; low-pass 1 and the top cut
+        move    r6,r3
+        move    #14,n3
+        nop
+        move    (r3)+n3                 ; low-pass 2
+
+        ; The level of the track before: the largest of 8 of its samples.
+        move    y:$7f0,r5               ; the descriptor of this track
+        nop
+        move    y:(r5+1),r5             ; one track back
+        move    #4,n5
+        clr     b
+PEAK_LOOP:
+        do      #8,PEAK_END
+        move    y:(r5)+n5,a
+        abs     a
+        cmp     b,a
+        tgt     a,b
+PEAK_END:
+        asl     #3,b,b
+        move    b,x0                    ; 1/8 of full level already pushes fully
+        ; The push follows it up in a few ms and falls by 0.982 ... 0.995 per block.
+        move    y:(r6+6),y0             ; PUMP
+        move    y:(r6+35),x1
+        mpy     x1,y0,a
+        asl     a
+        move    a,y0
+        move    #>$01b089,x1
+        mpy     x1,y0,a
+        add     #>$7db22d,a
+        move    a,x1
+        move    y:(r6+12),y1
+        mpy     y1,x1,a
+        cmp     x0,a
+        bge     <PUSH_SET
+        move    x0,b                    ; up in a few ms, so the gain
+        sub     a,b                     ; does not click either
+        asr     #2,b,b
+        add     b,a
+PUSH_SET:
+        move    a,y:(r6+12)
+        move    a,x0
+        mpy     x0,y0,a
+        move    #>$7fffff,x0
+        move    x0,b
+        sub     a,b                     ; the gain to reach: 1 - push x PUMP
+        move    y:(r6+13),x0
+        move    x0,r2
+        sub     x0,b
+        asr     #5,b,b                  ; in 32 equal steps
+        move    b1,n2
+
+        ; Low-pass coefficient = WEIG^2 x (0.25 + 0.75 x step level) / 4.
+        move    y:(r6+3),y0
+        move    y:(r6+32),x0
+        mpy     x0,y0,a
+        asl     a
+        move    a,y0
+        mpy     y0,y0,b
+        move    b,y0
+        move    y:(r6+20),x0
+        move    y:(r6+45),a
+        move    #>6,y1
+        cmp     y1,a
+        blt     <COEF_GROOVE
+        mpy     x0,x0,a                 ; from EV4 on: 0.12 + 0.88 x level^2,
+        move    a,x0                    ; so strong and weak steps lie further apart
+        move    #>$70a3d7,y1
+        mpy     x0,y1,a
+        add     #>$0f5c29,a
+        bra     <COEF_SET
+COEF_GROOVE:
+        move    #>$600000,y1
+        mpy     x0,y1,a
+        add     #>$200000,a
+COEF_SET:
+        move    a,x0
+        mpy     x0,y0,a
+        asr     #2,a,a
+        move    y:(r6+37),b             ; it moves there over a few ms: a jump
+        sub     b,a                     ; of the low-pass is heard as a tick
+        asr     #3,a,a
+        add     b,a
+        move    a,y:(r6+37)
+        move    a,y1
+
+        move    y:(r6+4),x0             ; GRIT
+        move    y:(r6+33),y0
+        mpy     x0,y0,a
+        asl     a
+        move    a,x0
+        move    #>$600000,y0
+        mpy     x0,y0,a
+        add     #>$200000,a             ; gain / 4
+        move    a,n4
+        move    y:(r6+5),x0             ; BRT
+        move    y:(r6+34),y0
+        mpy     x0,y0,a
+        asl     a
+        move    a,x0
+        move    #>$733333,y0
+        mpy     x0,y0,a
+        add     #>$0ccccc,a             ; top-cut coefficient 0.1 ... 1
+        move    a,n5
+        move    y:(r6+2),y0             ; TAIL^16, ^32 or ^64: the burst falls
+        move    y:(r6+39),x0            ; once per block, at the speed of this step
+TAIL_LOOP:
+        do      x0,TAIL_END
+        mpy     y0,y0,a
+        move    a,y0
+TAIL_END:
+        move    y0,n0
+        ; PTCH: f = G0 x 2^(PTCH / 48), so 24.5 ... 153 Hz, four settings a semitone.
+        move    y:(r6+1),a
+        move    #>48,x0
+        clr     b
+        cmp     x0,a
+        blt     <OCT_SET
+        sub     x0,a
+        add     #1,b
+        cmp     x0,a
+        blt     <OCT_SET
+        sub     x0,a
+        add     #1,b
+OCT_SET:
+        move    a1,x0                   ; the rest, 0 ... 47
+        move    #>174763,y0             ; 2^23 / 48
+        mpy     x0,y0,a
+        asr     a
+        move    a0,x0                   ; x = rest / 48, Q23
+        move    #>$04f3ce,a                ; 2^x / 2 = 0.5 + x (c1 + x (c2 + x c3)) / 2
+        move    a,y0
+        mpy     x0,y0,a
+        add     #>$0e8630,a
+        move    a,y0
+        mpy     x0,y0,a
+        add     #>$2c81ed,a
+        move    a,y0
+        mpy     x0,y0,a
+        add     #>$400000,a
+        move    a,y0
+        move    #>2330,x0               ; 2 x the increment of G0, 24.5 Hz
+        mpy     x0,y0,a
+        tst     b
+        beq     <OCT_DONE
+        asl     a
+        sub     #1,b
+        beq     <OCT_DONE
+        asl     a
+OCT_DONE:
+        asl     #3,a,a                  ; step = 8 x P
+        move    a1,n1
+        move    y:(r6+9),r1
+        move    y:(r6+10),a             ; burst level: first smoothed per block,
+        move    y:(r6+38),b             ; then per sample, so that a new step
+        sub     b,a                     ; starts without a corner
+        asr     #2,a,a
+        add     b,a
+        move    a,y:(r6+38)
+        move    a,x1
+        move    y:(r6+11),r5
+
+BLOCK_LOOP:
+        do      #32,SAMPLE_END
+        move    (r1)+n1
+        move    r1,a
+        asr     #9,a,a
+        and     #>$7fff,a
+        move    a1,r0
+        move    r5,a                    ; the burst starts over about 6 ms,
+        move    x1,b                    ; so a new step does not click
+        sub     a,b
+        asr     #7,b,b
+        add     b,a
+        move    a1,r5
+        move    a1,y0
+SINE_READ:
+        move    x:(r0+>$000000),x0
+        mpy     x0,y0,a
+        move    x:(r4),b
+        sub     b,a
+        move    a,x0
+        mpy     x0,y1,a
+        add     b,a
+        move    a,x:(r4)+     y:(r3),b
+        sub     b,a
+        move    a,x0
+        mpy     x0,y1,a
+        add     b,a
+        move    a,y:(r3)
+        move    a,x0
+        move    n4,y0
+        mpy     x0,y0,a
+        asl     #2,a,a                  ; the gain; the move below clips
+        move    a,x0
+        mpy     x0,x0,a                 ; then round the corners:
+        move    a,y0                    ; x + (x - x^3) / 2
+        mpy     x0,y0,a
+        move    x0,b
+        sub     a,b
+        asr     b
+        add     x0,b
+        move    x:(r4),a
+        sub     a,b
+        move    b,x0
+        move    n5,y0
+        mpy     x0,y0,b
+        add     a,b
+        move    b,x:(r4)-
+        move    (r2)+n2                 ; the gain moves towards its target
+        move    b,x0
+        move    r2,y0
+        mpy     x0,y0,a
+        asr     a
+        move    a,y:(r7)+
+SAMPLE_END:
+        move    y:(r6+10),x1
+        move    n0,y0
+        mpy     y0,x1,a                 ; the burst falls; dropping the low
+        move    a,x1                    ; word makes it reach zero
+
+        move    r1,y:(r6+9)
+        move    x1,y:(r6+10)
+        move    r5,y:(r6+11)
+        move    r2,y:(r6+13)
+        rts
+
+        endsec

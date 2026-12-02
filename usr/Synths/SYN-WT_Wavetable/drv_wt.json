@@ -1,0 +1,117 @@
+{
+  "id": "pt.rafa.usr.drv-wt",
+  "display_name": "WAVETABLE",
+  "category": "DRV",
+  "short_label": "WT",
+  "tonal": true,
+  "machine_version": "0.8",
+  "retrigger": "continuous",
+  "params": [
+    {
+      "name": "PTCH",
+      "default": 40,
+      "transform": "pitch"
+    },
+    {
+      "name": "BANK",
+      "default": 0,
+      "transform": "index",
+      "value_text": [
+        {
+          "min": 0,
+          "max": 15,
+          "text": "VOX"
+        },
+        {
+          "min": 16,
+          "max": 31,
+          "text": "METL"
+        },
+        {
+          "min": 32,
+          "max": 47,
+          "text": "ADDT"
+        },
+        {
+          "min": 48,
+          "max": 63,
+          "text": "LFSR"
+        },
+        {
+          "min": 64,
+          "max": 79,
+          "text": "CHIP"
+        },
+        {
+          "min": 80,
+          "max": 95,
+          "text": "ODSA"
+        },
+        {
+          "min": 96,
+          "max": 111,
+          "text": "VRBS"
+        },
+        {
+          "min": 112,
+          "max": 127,
+          "text": "LQ-P"
+        }
+      ]
+    },
+    {
+      "name": "POS",
+      "default": 50,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "DRFT",
+      "default": 0,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "CUT",
+      "default": 127,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "DTUN",
+      "default": 40,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "ATK",
+      "default": 0,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "DEC",
+      "default": 80,
+      "transform": "unipolar_q23"
+    }
+  ],
+  "program": {
+    "x_workset_words": 0,
+    "y_workset_words": 64,
+    "relocations": [
+      "SEMI_TAB",
+      "SEMI_NEXT",
+      "RATIO_TAB",
+      "RECIPE",
+      "MIX_LOOP",
+      "UNP_LOOP",
+      "BLD_LOOP",
+      "OSC_LOOP"
+    ],
+    "imports": [
+      {
+        "symbol": "TRACK_MEMORY",
+        "abi_symbol": 6
+      },
+      {
+        "symbol": "SINE",
+        "abi_symbol": 1
+      }
+    ]
+  }
+}

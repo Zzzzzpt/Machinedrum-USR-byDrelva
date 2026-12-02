@@ -1,0 +1,59 @@
+{
+ "id": "pt.rafa.usr.efx-sc",
+ "display_name": "SIDECHAIN",
+ "category": "EFX",
+ "short_label": "SC",
+ "retrigger": "continuous",
+ "neighbour": true,
+ "machine_version": "0.3",
+ "params": [
+  {
+   "name": "L4",
+   "default": 0,
+   "transform": "unipolar_q23"
+  },
+  {
+   "name": "L3",
+   "default": 0,
+   "transform": "unipolar_q23"
+  },
+  {
+   "name": "L2",
+   "default": 0,
+   "transform": "unipolar_q23"
+  },
+  {
+   "name": "L1",
+   "default": 127,
+   "transform": "unipolar_q23"
+  },
+  {
+   "name": "DPTH",
+   "default": 100,
+   "transform": "unipolar_q23"
+  },
+  {
+   "name": "HOLD",
+   "default": 20,
+   "transform": "unipolar_q23"
+  },
+  {
+   "name": "REL",
+   "default": 100,
+   "transform": "unipolar_q23"
+  },
+  {
+   "name": "CURV",
+   "default": 32,
+   "transform": "unipolar_q23"
+  }
+ ],
+ "program": {
+  "x_workset_words": 0,
+  "y_workset_words": 17,
+  "relocations": [
+   "BLOCK_LOOP"
+  ],
+  "imports": []
+ }
+}

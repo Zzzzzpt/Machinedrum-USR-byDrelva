@@ -1,0 +1,554 @@
+<title>Drelva USR Machines</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column; a 16-slot strip like the MD's machine manager, then one panel per machine with its 8 knobs as a table. */
+:root {
+  --bg: #eef0f1; --panel: #ffffff; --fg: #1d2226; --muted: #5d676e; --line: #d3d8db;
+  --accent: #c2410c; --accent-soft: #fbe7dc; --ok: #2f7d4f; --ok-soft: #dcefe3; --wait: #8a6a00; --wait-soft: #f6ecc8; --off: #8b949a;
+  --lcd: #1f2a24; --lcd-fg: #b9e3c6;
+  --f-title: "Michroma", "Eurostile", "Arial Narrow", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --f-text: "Inter", system-ui, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #15191c; --panel: #1d2327; --fg: #e3e8ea; --muted: #98a3a9; --line: #2f383d;
+  --accent: #fb8a4c; --accent-soft: #3a2418; --ok: #7fd3a0; --ok-soft: #1b3326; --wait: #e8c75a; --wait-soft: #3a3116; --off: #6f7a80;
+  --lcd: #0e1411; --lcd-fg: #9fdcb2; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #15191c; --panel: #1d2327; --fg: #e3e8ea; --muted: #98a3a9; --line: #2f383d;
+  --accent: #fb8a4c; --accent-soft: #3a2418; --ok: #7fd3a0; --ok-soft: #1b3326; --wait: #e8c75a; --wait-soft: #3a3116; --off: #6f7a80;
+  --lcd: #0e1411; --lcd-fg: #9fdcb2; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--f-text); margin: 0 }
+.wrap { max-width: 1200px; margin: 0 auto; padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 28px }
+h1, h2, h3 { font-family: var(--f-title); font-weight: 400; letter-spacing: .04em; text-wrap: balance; margin: 0 }
+h1 { font-size: clamp(22px, 4vw, 30px) }
+h2 { font-size: 17px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted) }
+h3 { font-size: 18px }
+p { margin: 0; max-width: 68ch }
+.lead { color: var(--muted) }
+code, .mono { font-family: var(--f-mono); font-size: .92em }
+header { display: flex; flex-direction: column; gap: 10px }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--muted) }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px }
+.dot.ok { background: var(--ok) } .dot.wait { background: var(--wait) } .dot.ext { background: var(--off) }
+
+/* slot strip */
+.slots { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; background: var(--lcd); padding: 10px; border-radius: 6px }
+.slot { font-family: var(--f-mono); color: var(--lcd-fg); font-size: 12px; padding: 6px 7px; border: 1px solid rgba(159,220,178,.18); border-radius: 3px; min-width: 0 }
+.slot b { display: block; font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.slot span { opacity: .65 }
+.slot.ok b { color: var(--lcd-fg) } .slot.wait { border-style: dashed } .slot.wait b { color: #f0d27a } .slot.ext b { color: #8fa29a; font-weight: 400 }
+@media (max-width: 640px) { .slots { grid-template-columns: repeat(4, minmax(0, 1fr)) } }
+
+/* index by category: a sticky column on the left; on a narrow screen it becomes rows of pills */
+.with-side { display: flex; gap: 32px; align-items: flex-start }
+.main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 28px }
+.side { flex: 0 0 210px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); max-height: calc(100vh - 32px); overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 18px; font-family: var(--f-mono); font-size: 13px }
+.side-group { display: flex; flex-direction: column; gap: 2px; min-width: 0 }
+.side h4 { margin: 0 0 4px; font: 400 11px var(--f-title); letter-spacing: .12em; text-transform: uppercase; color: var(--muted) }
+.side a { display: flex; gap: 8px; align-items: baseline; padding: 3px 8px; border-radius: 4px; color: var(--fg); text-decoration: none; border-left: 2px solid transparent; min-width: 0 }
+.side a b { font-weight: 600; white-space: nowrap }
+.side a span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 }
+.side a:hover, .side a:focus-visible { background: var(--panel); color: var(--accent); outline: none }
+.side a[aria-current="true"] { background: var(--panel); border-left-color: var(--accent); color: var(--accent) }
+@media (max-width: 900px) {
+  .with-side { flex-direction: column; gap: 28px }
+  .side { position: static; flex: none; max-height: none; width: 100%; gap: 12px }
+  .side-group { flex-direction: row; flex-wrap: wrap; gap: 6px 8px; align-items: center }
+  .side h4 { flex: 1 0 100%; margin: 0 }
+  .side a { border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; background: var(--panel) }
+  .side a span { display: none }
+  .side a[aria-current="true"] { border-color: var(--accent) }
+}
+
+
+section.group { display: flex; flex-direction: column; gap: 16px }
+article { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px }
+.code { font-family: var(--f-mono); font-weight: 600; font-size: 15px; color: var(--accent) }
+.chip { font-family: var(--f-mono); font-size: 11.5px; padding: 1px 8px; border-radius: 999px; letter-spacing: .02em }
+.chip.ok { background: var(--ok-soft); color: var(--ok) } .chip.wait { background: var(--wait-soft); color: var(--wait) }
+.meta { font-family: var(--f-mono); font-size: 12px; color: var(--muted) }
+.tbl { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: 14px }
+th, td { text-align: left; vertical-align: top; padding: 7px 10px 7px 0; border-top: 1px solid var(--line) }
+th { font-family: var(--f-mono); font-weight: 600; font-size: 13px; white-space: nowrap; color: var(--fg); width: 1%; padding-right: 18px }
+td { min-width: 0 }
+td.v { font-family: var(--f-mono); font-size: 12.5px; color: var(--muted); white-space: nowrap; width: 1% }
+.tip { font-size: 14px; border-left: 3px solid var(--accent); padding: 2px 0 2px 12px; color: var(--fg) }
+.tip b { font-weight: 600 }
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
+@media (max-width: 760px) { .cols { grid-template-columns: 1fr } }
+.scales td:first-child, .notes td:first-child { font-family: var(--f-mono); font-weight: 600; white-space: nowrap }
+.scales td:nth-child(2), .notes td:nth-child(2) { font-family: var(--f-mono); font-variant-numeric: tabular-nums }
+ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; max-width: 72ch }
+footer { font-size: 13px; color: var(--muted) }
+</style>
+
+<div class="wrap">
+<header>
+  <h1>Drelva USR Machines</h1>
+  <p class="lead">The machines Rafael Cruz built for the Machinedrum (SPS-1 MKII, <a href="https://github.com/jmamma/MDX" style="color:inherit">MDX X20 firmware</a>, version C). Sound machines are called <b>DRV-</b>, effects <b>EFX-</b>, the sample player <b>SMP-</b>.</p>
+</header>
+
+<div class="with-side">
+<nav class="side" aria-label="Machines by category">
+  <div class="side-group"><h4>Sounds · DRV</h4>
+    <a href="#si"><b>DRV-SI</b><span>Sismo Rumble</span></a>
+    <a href="#at"><b>DRV-AT</b><span>Mini Atlantis</span></a>
+    <a href="#bl"><b>DRV-BL</b><span>FM Bleeps</span></a>
+    <a href="#wt"><b>DRV-WT</b><span>Wavetable</span></a>
+    <a href="#st"><b>DRV-ST</b><span>Dub Stab</span></a>
+    <a href="#br"><b>DRV-BR</b><span>Breath</span></a>
+    <a href="#rs"><b>DRV-RS</b><span>Reese</span></a>
+    <a href="#pl"><b>SMP-PL</b><span>Sample Player</span></a>
+    <a href="#ns"><b>DRV-NS</b><span>Noise Riser</span></a>
+  </div>
+  <div class="side-group"><h4>Effects · EFX</h4>
+    <a href="#ec"><b>EFX-EC</b><span>Dirty Echo</span></a>
+    <a href="#rv"><b>EFX-RV</b><span>Dirty Reverb</span></a>
+    <a href="#sc"><b>EFX-SC</b><span>Sidechain</span></a>
+  </div>
+  <div class="side-group"><h4>More machines</h4>
+    <a href="#er"><b>DRV-ER</b><span>Errant</span></a>
+    <a href="#pu"><b>DRV-PU</b><span>Pulso</span></a>
+    <a href="#pz"><b>DRV-PZ</b><span>Pizza</span></a>
+    <a href="#sw"><b>DRV-SW</b><span>Swarm</span></a>
+    <a href="#fg"><b>EFX-FG</b><span>Groove Filter</span></a>
+    <a href="#cr"><b>EFX-CR</b><span>Crusher</span></a>
+    <a href="#cl"><b>EFX-CL</b><span>Crusher Lite</span></a>
+    <a href="#nl"><b>DRV-NL</b><span>Noise Lite</span></a>
+  </div>
+  <div class="side-group"><h4>Reference</h4>
+    <a href="#scales"><b>Scales</b><span>and notes</span></a>
+    <a href="#rules"><b>Rules</b><span>of use</span></a>
+  </div>
+</nav>
+<div class="main">
+
+<section class="group" aria-label="Sounds">
+  <h2>Sounds · DRV</h2>
+
+  <article id="si">
+    <div class="head"><span class="code">DRV-SI</span><h3>Sismo Rumble</h3><span class="chip ok">v0.9</span></div>
+    <p>The Sismo rumble. It takes one trig per beat and plays the 16ths in between by itself, at the levels of the chosen groove. It listens to the track before it and ducks when that track plays (the pump).</p>
+    <div class="tip"><b>Track:</b> right after the kick, with a trig on every beat (steps 1, 5, 9, 13). A gap longer than a beat and a half restarts at bar 1. Trigs closer than a beat at 200 BPM (a bass line on 16ths) play, but do not change the measured beat (v0.9: before, they shrank it and the next kits lost their 16ths until a kit without an SI on that track).</div>
+    <div class="tbl"><table>
+      <tr><th>PTCH</th><td>Pitch, from G0 (24.5 Hz) to 153 Hz. Each note sits on a multiple of 4 (table below).</td><td class="v">48 = G1</td></tr>
+      <tr><th>TAIL</th><td>How long each hit lasts.</td><td class="v">64</td></tr>
+      <tr><th>WEIG</th><td>How far the low-passes open; a strong step opens them more.</td><td class="v">64</td></tr>
+      <tr><th>GRIT</th><td>Saturation, from 1x to 4x.</td><td class="v">45</td></tr>
+      <tr><th>BRT</th><td>Brightness left after the saturation.</td><td class="v">48</td></tr>
+      <tr><th>PUMP</th><td>How much the track before pushes the rumble down.</td><td class="v">90</td></tr>
+      <tr><th>GRV</th><td>TRIG (your trigs only), ROLL, OFFB, GALL, TRIP, WARE, EV4, EV8, EV16, EV32, RND. EV alternates two fixed variations A/B every 4, 8, 16 or 32 bars; RND stays on one. 12 values each.</td><td class="v">ROLL</td></tr>
+      <tr><th>VAR</th><td>On the fixed grooves: a variation every 2, 4 or 8 bars. On EV and RND: the seed, which picks the groove and the A/B pair.</td><td class="v">0</td></tr>
+    </table></div>
+  </article>
+
+  <article id="at">
+    <div class="head"><span class="code">DRV-AT</span><h3>Mini Atlantis</h3><span class="chip ok">v0.8</span></div>
+    <p>The SH-101-style voice from Drelvarom, without a sequencer: you draw the line by hand with PTCH locks. Saw and pulse with a square sub, a resonant 12 dB low-pass and an envelope that closes the level and opens the filter.</p>
+    <div class="tbl"><table>
+      <tr><th>PTCH</th><td>Normal MD tuning.</td><td class="v">40</td></tr>
+      <tr><th>SCAL</th><td>OFF or a scale (see <a href="#scales">Scales</a>).</td><td class="v">OFF</td></tr>
+      <tr><th>KEY</th><td>Root of the scale, C to B.</td><td class="v">G</td></tr>
+      <tr><th>WAVE</th><td>From saw to pulse; the sub comes in over the first half.</td><td class="v">32</td></tr>
+      <tr><th>CUT</th><td>Filter cutoff.</td><td class="v">48</td></tr>
+      <tr><th>RES</th><td>Resonance.</td><td class="v">64</td></tr>
+      <tr><th>ENV</th><td>How much the envelope opens the filter. High locks act as accents.</td><td class="v">80</td></tr>
+      <tr><th>DEC</th><td>Note length: from 10 ms (0) to 2 s (126), continuous, 64 ≈ 150 ms; 127 holds the note.</td><td class="v">64</td></tr>
+    </table></div>
+  </article>
+
+  <article id="bl">
+    <div class="head"><span class="code">DRV-BL</span><h3>FM Bleeps</h3><span class="chip ok">v0.5</span></div>
+    <p>Two-operator FM: each note starts bright and metallic and ends as a sine. For echoed Bleeps, put EFX-EC on the next track.</p>
+    <div class="tip"><b>v0.5:</b> knobs in the shared voice order (1 PTCH · 2-3 SCAL KEY · 4 character | 5 brightness · 6 partner · 7 envelope · 8 length); kits made with the previous version need carrying over to the new order.</div>
+    <div class="tbl"><table>
+      <tr><th>PTCH</th><td>Normal MD tuning.</td><td class="v">72</td></tr>
+      <tr><th>SCAL</th><td>OFF or a scale.</td><td class="v">OFF</td></tr>
+      <tr><th>KEY</th><td>Root of the scale.</td><td class="v">G</td></tr>
+      <tr><th>RATI</th><td>Modulator ratio: (RATI + 1) / 2 times the carrier, 0 to 15.</td><td class="v">3</td></tr>
+      <tr><th>FM</th><td>Modulation amount.</td><td class="v">64</td></tr>
+      <tr><th>DTUN</th><td>Detunes the modulator ±5 Hz; gives beating.</td><td class="v">64 = 0</td></tr>
+      <tr><th>FDEC</th><td>How long the metallic shine lasts, on the same curve as DEC.</td><td class="v">48</td></tr>
+      <tr><th>DEC</th><td>Note length: from 10 ms (0) to 2 s (126), continuous, 64 ≈ 150 ms; 127 holds the note.</td><td class="v">64</td></tr>
+    </table></div>
+  </article>
+
+
+  <article id="wt">
+    <div class="head"><span class="code">DRV-WT</span><h3>Wavetable</h3><span class="chip ok">v0.8</span></div>
+    <p>A wavetable voice for leads, basses and drones. Eight banks of 11 waves, built in the track's memory from harmonic recipes; POS moves from wave to wave, morphing. Two oscillators read the same wave, the second one detuned.</p>
+    <div class="tip"><b>Banks:</b> VOX (vowels A E I O U), METL (sparse metallic spectra), ADDT (additive formations: odd only, even only, primes, octaves), LFSR (bit patterns from a noise register), CHIP (console voices: pulses, 4-bit triangle and saw), ODSA (the harmonic series under a tilt and a comb, in the manner of the Odessa), VRBS (a folded sine, then square, saw and double saw, in the manner of the Verbos), LQ-P (phase modulation by a damped oscillator B, in the manner of the Loquelic). Every wave is our own. Changing BANK builds the new bank: about 33 ms of silence.</div>
+    <div class="tip"><b>v0.7 and v0.8 (Dec 1):</b> PTCH goes to the nearest semitone, so every note is in tune, not only the root and its octaves (on v0.6 some notes were up to 29 cents off). Kits with WT move up to 37 cents, to the nearest note. v0.8 plays the same notes as v0.7 with fewer cycles: certified at 3669 cycles (v0.6 at 3438, v0.7 at 3766).</div>
+    <div class="tip"><b>v0.6:</b> knobs in the shared voice order (1 PTCH · 2-3 SCAL KEY · 4 character | 5 brightness · 6 partner · 7 envelope · 8 length); it has no scale, so knobs 2-3 are BANK and POS; kits made with the previous version need carrying over to the new order.</div>
+    <div class="tbl"><table>
+      <tr><th>PTCH</th><td>MD tuning, always on the nearest semitone. <i>v0.7</i></td><td class="v">40</td></tr>
+      <tr><th>BANK</th><td>VOX, METL, ADDT, LFSR, CHIP, ODSA, VRBS, LQ-P; 16 values each.</td><td class="v">VOX</td></tr>
+      <tr><th>POS</th><td>Position in the bank: from the first to the last of the 11 waves, always morphing.</td><td class="v">50</td></tr>
+      <tr><th>DRFT</th><td>Lets POS wander by itself (two slow triangles, 9 s and 15 s), so a held note keeps changing.</td><td class="v">0</td></tr>
+      <tr><th>CUT</th><td>Gentle low-pass; 127 = open.</td><td class="v">127</td></tr>
+      <tr><th>DTUN</th><td>Detunes the second oscillator; 0 = one voice. Since v0.5 both start in phase on every note, so every note comes out at the same level. <i>v0.5</i></td><td class="v">40</td></tr>
+      <tr><th>ATK</th><td>Attack, about 4 ms to 0.9 s.</td><td class="v">0</td></tr>
+      <tr><th>DEC</th><td>10 ms to 2 s; 127 holds (a drone).</td><td class="v">80</td></tr>
+    </table></div>
+  </article>
+
+  <article id="st">
+    <div class="head"><span class="code">DRV-ST</span><h3>Dub Stab</h3><span class="chip ok">v0.6</span></div>
+    <p>A four-voice dub chord with a sub, drive before the filter, a key click and a 24 dB low-pass, for deep dub techno stabs. The upper voices retune slightly on every trig and drift slowly (like tape), so no two hits beat the same. Works very well into EFX-EC and EFX-RV.</p>
+    <div class="tip"><b>v0.6 (24 Nov):</b> new inside; SCAL and KEY are gone (PTCH always goes to the nearest semitone). To carry a v0.4 kit over: same note, equivalent voicing, SHPE 48, DRIV 40.</div>
+    <div class="tbl"><table>
+      <tr><th>PTCH</th><td>Chord root, on the nearest semitone (the encoder has 16 steps per octave; every semitone from F1 to B8 can be reached).</td><td class="v">40</td></tr>
+      <tr><th>CHRD</th><td>Open 4-voice voicings, in semitones above the root: MIN7 (0 7 10 15), MIN9 (0 10 14 15, 9th and minor 3rd a semitone apart), MI11 (0 7 10 17), SUS9 (0 5 7 14), 5TH (0 7 12 19), MIN (0 7 12 15), MAJ9 (0 11 14 16), DIM (0 6 9 15); 16 settings each.</td><td class="v">MIN7</td></tr>
+      <tr><th>SHPE</th><td>Voice character: from 0 (parabola, warm, organ-like) to 127 (saw); with the saw a sub one octave under the root comes in.</td><td class="v">48</td></tr>
+      <tr><th>DRIV</th><td>Soft saturation before the filter, and the key click (~8 ms of noise) at the attack.</td><td class="v">40</td></tr>
+      <tr><th>CUT</th><td>Cutoff of the 24 dB filter.</td><td class="v">40</td></tr>
+      <tr><th>RES</th><td>Resonance (liquid, does not self-oscillate).</td><td class="v">50</td></tr>
+      <tr><th>ENV</th><td>How much the envelope opens the filter; it shuts fast and leaves a tail.</td><td class="v">90</td></tr>
+      <tr><th>DEC</th><td>Stab length, on the DRV-AT DEC curve; the filter falls faster.</td><td class="v">40</td></tr>
+    </table></div>
+  </article>
+
+  <article id="br">
+    <div class="head"><span class="code">DRV-BR</span><h3>Breath</h3><span class="chip ok">v0.2</span></div>
+    <p>Six oscillators for dark drones that breathe. It grew out of DRV-SW, which stays as it is: one octave lower, a BEAT interval that pulses, more waves and an internal breath in place of the attack. With REL at the top, one trig leaves it sounding for ever; a new trig does not restart it.</p>
+    <div class="tip"><b>Two BRs on different tracks</b> never breathe or pulse in step (each track shifts the phases), so they get wider when panned. It certified at 3183 cycles (MKII).</div>
+    <div class="tip"><b>v0.2:</b> knobs in the shared voice order (1 PTCH · 2-3 SCAL KEY · 4 character | 5 brightness · 6 partner · 7 envelope · 8 length); it has no scale, so knobs 2-3 are SPRD and INTV; kits made with the previous version need carrying over to the new order.</div>
+    <div class="tbl"><table>
+      <tr><th>PTCH</th><td>Pitch of the centre oscillator, one octave below DRV-SW (about 21 Hz at 0).</td><td class="v">40</td></tr>
+      <tr><th>SPRD</th><td>How far the oscillators drift apart, up to 3 %; in BEAT it is the pulse rate, up to 6 Hz.</td><td class="v">45</td></tr>
+      <tr><th>INTV</th><td>BEAT (the six a fixed number of Hz apart: the sum pulses), OCT, 5TH, 4TH, CLST (a cluster of 1 and 2 semitones).</td><td class="v">5TH</td></tr>
+      <tr><th>WAVE</th><td>SAW, PULS, SINE, FOLD (the sum folded back, metallic), XOR (neighbours mixed at 1 bit, like a ring mod). Inside each zone the exact value is a seed: it picks how oscillators 2 to 6 detune, a different drone on every value.</td><td class="v">SAW</td></tr>
+      <tr><th>CUT</th><td>Gentle low-pass.</td><td class="v">70</td></tr>
+      <tr><th>MOVE</th><td>How much a slow drift (about 12 s) pulls them together and apart.</td><td class="v">64</td></tr>
+      <tr><th>BRTH</th><td>A breath that pulls the level and the low-pass down together: 0 off, 1-42 slow (~8 s), 43-84 medium (~5 s), 85-127 fast (~3 s); deeper towards the top of each zone (6 to 17 dB).</td><td class="v">0</td></tr>
+      <tr><th>REL</th><td>Release; 127 never falls (drone). The attack is fixed, about 0.4 s.</td><td class="v">100</td></tr>
+    </table></div>
+  </article>
+
+  <article id="rs">
+    <div class="head"><span class="code">DRV-RS</span><h3>Reese</h3><span class="chip ok">v0.4</span></div>
+    <p>Two saws detuned against each other, through the Mini Atlantis filter and envelope, for bass lines wider than a sub.</p>
+    <div class="tip"><b>v0.4:</b> the saws restart together on every trig, so every note starts with a full low end. Under them, a sine on the note, 90° from the saws, that their beating cannot cancel; its level rises with DTUN (none at DTUN 0, half the saws at 127).</div>
+    <div class="tbl"><table>
+      <tr><th>PTCH</th><td>Pitch on the DRV-SI curve: from G0 (24.5 Hz) to 153 Hz, a semitone every 4 (E1 36, E2 84); snapped by SCAL and KEY.</td><td class="v">48 = G1</td></tr>
+      <tr><th>SCAL</th><td>OFF or a scale.</td><td class="v">OFF</td></tr>
+      <tr><th>KEY</th><td>Root of the scale.</td><td class="v">G</td></tr>
+      <tr><th>DTUN</th><td>Distance between the two saws, from 0 to 25 cents; also sets the level of the sine underneath.</td><td class="v">50</td></tr>
+      <tr><th>CUT</th><td>Filter cutoff.</td><td class="v">40</td></tr>
+      <tr><th>RES</th><td>Resonance.</td><td class="v">40</td></tr>
+      <tr><th>ENV</th><td>How much the envelope opens the filter.</td><td class="v">40</td></tr>
+      <tr><th>DEC</th><td>Length, on the DRV-AT DEC curve; 127 holds the note.</td><td class="v">110</td></tr>
+    </table></div>
+  </article>
+
+  <article id="pl">
+    <div class="head"><span class="code">SMP-PL</span><h3>Sample Player</h3><span class="chip ok">v1.6</span></div>
+    <p>Plays one of the Machinedrum's 21 internal samples (those of the E12 machines, including the ones replaced with your own), with pitch, start point, loop, attack and reverse. No clicks on a retrigger or at the loop point.</p>
+    <div class="tip"><b>Your own samples:</b> they go in through Sample Manager › INTERNAL (12 bits, mono, 44.1 kHz; about 7.6 s fit in all). <code>tools/os/sds.py</code> converts a WAV and <code>tools/os/sds_send.py</code> sends it. A sample stored at ½, ¼ or ⅛ speed takes that fraction of the room; the machine knows each slot's speed, so PTCH 64 is always the original pitch. The SMPL names and the speeds are stored in the machine. The package in the repository is generic (names 01–21, every slot at full speed); <code>tools/smp_rebuild.py</code> rebuilds it with your names and speeds (see <code>usr/README.md</code>).</div>
+    <div class="tip"><b>v1.2:</b> retriggering a loud low sound in the middle could make a jump bigger than full scale and leave a step (a click); the fade now holds half the jump and adds it twice, and there are no more clicks.</div>
+    <div class="tip"><b>v1.3:</b> knobs in the shared voice order (1 PTCH · 2-3 SCAL KEY · 4 character | 5 brightness · 6 partner · 7 envelope · 8 length); it has no scale, so knobs 2-3 are SMPL and STRT; kits made with the previous version need carrying over to the new order. LEV made way for SCAN: the machine's own level is fixed (the old LEV 64) and the loudness is set with the track LEVEL and VOL.</div>
+    <div class="tip"><b>v1.5 and v1.6 (Dec 1):</b> SCAN reaches a third of what it did, so the whole knob starts where there is sound (before, above about 85 the start fell in the tail). REV is now a chance on every trig: 0 never, 127 always, in between each trig draws. To carry a v1.4 kit over: SCAN × 1.7 (the same start point) and REV on = 127. v1.6 sounds the same as v1.5 with fewer cycles: certified at 4462 (v1.4 at 4505, v1.5 at 4587).</div>
+    <div class="tbl"><table>
+      <tr><th>PTCH</th><td>Playback speed: 64 is the original on every slot, 16 steps are an octave. It follows the knob and the LFO while the sample plays.</td><td class="v">64</td></tr>
+      <tr><th>SMPL</th><td>The sample, by its Sample Manager number: 01 to 21 (the generic package shows only the number; see above for your own names). 5 settings per sample, the same for all (0–4 is 01, 5–9 is 02 … 100–104 is 21); from 105 up it stays on 21.</td><td class="v">03</td></tr>
+      <tr><th>STRT</th><td>Start point inside the sample.</td><td class="v">0</td></tr>
+      <tr><th>SCAN</th><td>Random start on every trig: 0 off; the higher, the further after STRT it may start (at 127, up to a third of what is left of the sample). <i>v1.5</i></td><td class="v">0</td></tr>
+      <tr><th>REV</th><td>The chance that a trig reads the sample from the end to the start: 0 never, 64 about half, 127 always. <i>v1.5</i></td><td class="v">0</td></tr>
+      <tr><th>LOOP</th><td>Repeats a piece from the start: 0 off, 127 the whole rest of the sample. Forward only (ignored with REV).</td><td class="v">0</td></tr>
+      <tr><th>ATK</th><td>Fades the volume in, on the same curve as DEC; 0 = hard attack.</td><td class="v">0</td></tr>
+      <tr><th>DEC</th><td>Volume decay, on the DRV-AT DEC curve (0 = 10 ms, 64 = 150 ms, 126 = 2 s); at 127 it does not fall and the sample plays whole.</td><td class="v">127</td></tr>
+    </table></div>
+  </article>
+
+  <article id="ns">
+    <div class="head"><span class="code">DRV-NS</span><h3>Noise Riser</h3><span class="chip ok">v0.2</span></div>
+    <p>Noise risers, falls and hits for transitions. The Machinedrum does not tell the DSP the tempo, so LEN counts the gaps between trigs: the machine measures each gap and aims the sweep to reach the next step on the next trig.</p>
+    <div class="tip"><b>How to use it:</b> one trig per bar (or per beat) under the riser. With LEN 8 and a trig per bar it reaches the top on the 9th trig, the drop. If that trig never comes, it ends by itself at the same pace. On the drop trig you can lock MODE = FALL: the fall starts at once, with no cut. <b>Do not put extra trigs on this track during the rise</b>: each trig counts as a step. The first gap is a guess (a bar at 138 BPM) and is corrected on the next trig.</div>
+    <div class="tbl"><table>
+      <tr><th>MODE</th><td>RISE goes up in pitch and level. FALL goes down: the same FROM and TO as RISE, reversed (it starts at TO and ends at FROM), so changing only MODE gives the riser backwards. <i>v0.2</i> SWEL: only the level grows (the filter stays at TO) and it cuts dry at the top, like a reverse. HIT: a noise hit with a tail on every trig.</td><td class="v">RISE</td></tr>
+      <tr><th>LEN</th><td>1 to 16 gaps to the top. In HIT it is the length: 50 ms to 4 s.</td><td class="v">8</td></tr>
+      <tr><th>FROM</th><td>Filter (and tone) at the start, 40 Hz to 7 kHz.</td><td class="v">20</td></tr>
+      <tr><th>TO</th><td>Filter at the end. Near the top it opens fully.</td><td class="v">120</td></tr>
+      <tr><th>RES</th><td>Resonance: high values make the noise whistle.</td><td class="v">40</td></tr>
+      <tr><th>COLR</th><td>Blends the noise with a tone (a saw an octave under the cutoff, following it). 127 = tone only.</td><td class="v">0</td></tr>
+      <tr><th>CURV</th><td>Shape of the rise: under 64 it starts fast, 64 linear, above it speeds up at the end.</td><td class="v">64</td></tr>
+      <tr><th>STUT</th><td>Gates the sound faster and faster towards the top (1, 2, 4, 8, 16 per gap), like a snare roll. 0 = off.</td><td class="v">0</td></tr>
+    </table></div>
+    <p class="meta">End: RISE and FALL end with a 200 ms tail; SWEL and HIT cut dry. It never sounds forever. Recipes: sub drop = FALL with COLR 127, TO ~64 and FROM 0 (best in the break, without DRV-SI). Reverse = SWEL with a high CURV.</p>
+  </article>
+</section>
+
+<section class="group" aria-label="Effects">
+  <h2>Effects · EFX</h2>
+
+  <article id="ec">
+    <div class="head"><span class="code">EFX-EC</span><h3>Dirty Echo</h3><span class="chip ok">v0.7</span></div>
+    <p>Lo-fi echo of one of the tracks before it (TRK). It gives only the repeats; the dry sound still comes from the source track. The longer the time, the darker the repeats: at 1/16 they reach 5 kHz, at 1/4 they stay below 2 kHz.</p>
+    <div class="tip"><b>Track:</b> after the sound it repeats; TRK picks 1 to 4 back (in bank H, sound on 13 and echo on 14). A trig on every beat, to measure the tempo.</div>
+    <div class="tbl"><table>
+      <tr><th>TIME</th><td>1/16, 1/8, 3/16, 1/4 of a bar; 32 values each.</td><td class="v">3/16</td></tr>
+      <tr><th>FB</th><td>Repeats, up to 1.1. From about 116 they stop dying and keep circling, darker each round; the clip stops them running away.</td><td class="v">64</td></tr>
+      <tr><th>LOFI</th><td>Darker and dirtier, from 0 to 16.</td><td class="v">0</td></tr>
+      <tr><th>DRIV</th><td>How hard the sound goes into the clip.</td><td class="v">32</td></tr>
+      <tr><th>DAMP</th><td>Low-pass inside the feedback: each repeat comes out darker than the last (dub). 0 = off, 127 ≈ 400 Hz. Since v0.6 the curve is progressive: 42 gentle (about 3 dB more lost per repeat), 84 medium, 127 darkens almost everything. <i>v0.4, curve v0.6</i></td><td class="v">0</td></tr>
+      <tr><th>LOW</th><td>High-pass inside the feedback: each repeat loses more lows, so the echo does not muddy the kick and rumble. 0 = off, 127 ≈ 300 Hz. <i>v0.4</i></td><td class="v">0</td></tr>
+      <tr><th>FEEL</th><td>STR, STRH, TRI, TRIH, DOT, DOTH. STR, TRI, DOT: TIME straight, triplet (× 2/3) or dotted (× 3/2); e.g. 1/8 TRI = 1/8T, 1/4 DOT = 3/8. The H zones add HOLD: the echo freezes, no new sound goes in and what is in the ring keeps circling at full level. Each H zone sits next to its feel, so a lock one zone up gives a stutter. <i>v0.7</i></td><td class="v">STR</td></tr>
+      <tr><th>TRK</th><td>Which track it echoes: 1BK (the track just before) to 4BK. <i>v0.7</i></td><td class="v">1BK</td></tr>
+    </table></div>
+    <div class="tip"><b>v0.7 (Nov 24):</b> HOLD and FEEL now share one knob (6 zones) and knob 8 is TRK. With TRK at 1BK it sounds exactly like v0.6, sample for sample.</div>
+    <div class="tip"><b>v0.4:</b> with DAMP, LOW, HOLD and FEEL at 0 it sounds the same as v0.3, sample for sample; current kits do not change.<br><b>v0.6:</b> the repeats no longer come out brighter than the original sound. The ring keeps one word every D samples, and the steps of the rebuild added false highs: a dry clave at 2.1 kHz came back at 3.5 kHz, with metallic ticks (the clicks in atlas 9). The output is now smoothed twice: the false brightness drops 10 to 15 dB, and the echoes get softer and a little quieter on high sounds. Below 1 kHz it sounds as v0.4. DAMP now has the progressive curve (it was very strong right from the start).</div>
+  </article>
+
+  <article id="rv">
+    <div class="head"><span class="code">EFX-RV</span><h3>Dirty Reverb</h3><span class="chip ok">v0.7</span></div>
+    <div class="tip"><b>v0.7 (Dec 1):</b> sounds the same as v0.6, sample for sample, but lighter: certified at 4249 cycles (v0.6 at 4786). A kit with two RVs saves over 1000 cycles. Kits do not change.</div>
+    <div class="tip"><b>v0.6 (Nov 24):</b> knobs 1 to 4 are now named L4 L3 L2 L1, so L1 is always the track just before (as 1BK on the other effects). The knobs stay in track order, left to right; the sound is v0.5's and kits do not change.</div>
+    <p>A small, dark reverb over the four tracks before it, each with its own level. It gives only the reverb; the tracks stay dry. The MD's own reverb is still there for big, clean rooms.</p>
+    <div class="tip"><b>Track:</b> after the tracks you want in the reverb; a USR machine can only hear up to 4 tracks back. Give it a trig on step 1 after loading the kit, to start it. With DEC and DIRT at max and a lot of signal, the tail stays saturated at full level for about 2 to 3 s before it falls.</div>
+    <div class="tip"><b>v0.5:</b> TONE is now bipolar. The lower half (0 to 64) holds all of v0.4's darkening: the new value is half the old one (old 64 = new 32, old 127 = new 64) and sounds the same. The upper half cuts the lows on every lap: with the kick and TONE 127 the tail goes from 1.5 s to 0.4 s with almost no low end left. It costs more DSP: certified at 4786 cycles (v0.4 at 4072).</div>
+    <div class="tip"><b>v0.4:</b> the filter is back inside the rings, so tails darken as they fade, like a real room. v0.2 was not faulty: the filter was simply too strong. A bright sound, such as a clave, lost its tail in half a second. On the Machinedrum it sounds the same as in the simulation. TONE is now gentler. With the clave and DEC 127, the tail lasts about 1 s at TONE 0, 1.5 s at TONE 64 and over 3.5 s at TONE 127 (where it sounds like v0.3). On low sounds, such as the kick, the tail does not change.</div>
+    <div class="tbl"><table>
+      <tr><th>L4</th><td>Level of the track four back (the farthest, on the left).</td><td class="v">0</td></tr>
+      <tr><th>L3</th><td>Level of the track three back.</td><td class="v">0</td></tr>
+      <tr><th>L2</th><td>Level of the track two back.</td><td class="v">0</td></tr>
+      <tr><th>L1</th><td>Level of the track just before. <i>name v0.6</i></td><td class="v">100</td></tr>
+      <tr><th>SIZE</th><td>XS, S, M, L, XL. Bigger is a larger, darker room (XS up to 5.5 kHz, XL up to 2.7 kHz).</td><td class="v">M</td></tr>
+      <tr><th>DEC</th><td>Tail length: from half a second to several seconds.</td><td class="v">80</td></tr>
+      <tr><th>TONE</th><td>Bipolar. 0 to 63: darkening inside the rings (at 0 the tail darkens and shortens in the highs). 64: open, no filter. 65 to 127: cuts the lows inside the rings, up to about 350 Hz at 127, at any SIZE; the tail gets thin and shorter, good for dub stabs and hats. <i>v0.5</i></td><td class="v">64</td></tr>
+      <tr><th>DIRT</th><td>Saturates the input.</td><td class="v">32</td></tr>
+    </table></div>
+  </article>
+
+
+
+  <article id="sc">
+    <div class="head"><span class="code">EFX-SC</span><h3>Sidechain</h3><span class="chip ok">v0.3</span></div>
+    <div class="tip"><b>v0.3 (Nov 24):</b> knobs 1 to 4 are named L4 L3 L2 L1, as on EFX-RV 0.6. The sound is v0.2's and kits do not change.</div>
+    <p>Ducks the tracks before it on every trig on its own track: put trigs on the kick steps and the pad, stabs or reese "breathe". The source tracks sit at level 0; you hear only the copy that goes through the sidechain (the MD lets the machine hear a track before its level).</p>
+    <div class="tip"><b>Track:</b> after the sounds to duck (up to 4 back). Trigs where you want the pump: on the kick, only on the off-beats, or with different DPTH locks per step.</div>
+    <div class="tbl"><table>
+      <tr><th>L4</th><td>Level of the track four back (the farthest).</td><td class="v">0</td></tr>
+      <tr><th>L3</th><td>Level of the track three back.</td><td class="v">0</td></tr>
+      <tr><th>L2</th><td>Level of the track two back.</td><td class="v">0</td></tr>
+      <tr><th>L1</th><td>Level of the track just before. <i>name v0.3</i></td><td class="v">127</td></tr>
+      <tr><th>DPTH</th><td>How far it ducks: nothing (0) to silence (127).</td><td class="v">100</td></tr>
+      <tr><th>HOLD</th><td>How long it stays down before coming back, 0 to 100 ms.</td><td class="v">20</td></tr>
+      <tr><th>REL</th><td>How long it takes to come back: 20 ms to 1 s, continuous. To hear the pump under a loud kick, 90 to 127 (atlas 9). <i>v0.2: default 100</i></td><td class="v">100</td></tr>
+      <tr><th>CURV</th><td>Shape of the return: 0 gentle (exponential), 127 hard pump (linear).</td><td class="v">32</td></tr>
+    </table></div>
+  </article>
+
+</section>
+
+<section class="group" aria-label="More machines · EFX">
+  <h2>More machines · EFX</h2>
+
+  <article id="fg">
+    <div class="head"><span class="code">EFX-FG</span><h3>Groove Filter</h3><span class="chip ok">v0.1</span></div>
+    <p>A resonant filter on one of the tracks before it, opened by an envelope on every trig on its own track: the filter groove is your trigs and locks. The source track sits at level 0.</p>
+    <div class="tip"><b>Track:</b> after the sound to filter (TRK picks 1 to 4 back). Trigs where the filter should open; ENV locks give accents.</div>
+    <div class="tbl"><table>
+      <tr><th>CUT</th><td>Filter cutoff.</td><td class="v">40</td></tr>
+      <tr><th>RES</th><td>Resonance.</td><td class="v">50</td></tr>
+      <tr><th>MODE</th><td>LP, BP or HP.</td><td class="v">LP</td></tr>
+      <tr><th>ENV</th><td>How far the envelope moves the cutoff: above 64 opens, below closes.</td><td class="v">96</td></tr>
+      <tr><th>ATK</th><td>Envelope rise, 2 to 50 ms.</td><td class="v">0</td></tr>
+      <tr><th>DEC</th><td>Envelope fall: 10 ms to 2 s, continuous; 127 holds.</td><td class="v">50</td></tr>
+      <tr><th>DRIV</th><td>Input drive, 1x to 4x.</td><td class="v">20</td></tr>
+      <tr><th>TRK</th><td>Which track it hears: 1BK to 4BK.</td><td class="v">1BK</td></tr>
+    </table></div>
+  </article>
+
+  <article id="cr">
+    <div class="head"><span class="code">EFX-CR</span><h3>Crusher</h3><span class="chip ok">v0.2</span></div>
+    <p>Cuts the bits and the sample rate of one of the tracks before it, with a drive that folds the wave (wavefolder) at high DRIV. The source track stays at level 0. The crushed side is level-compensated: DRIV and BITS barely change the volume (±2 dB).</p>
+    <div class="tip"><b>Track:</b> after the sound to crush (TRK picks 1 to 4 back). Trigs on this track fire the envelope (ENV, DEC); with no trigs the effect stays fixed.</div>
+    <div class="tbl"><table>
+      <tr><th>TRK</th><td>Which track it hears: 1BK to 4BK. 1BKD to 4BKD add dither: quiet tails fade into grain instead of cutting off.</td><td class="v">1BK</td></tr>
+      <tr><th>BITS</th><td>16 down to 2 bits, continuous: an LFO can sweep it.</td><td class="v">64</td></tr>
+      <tr><th>RATE</th><td>44.1 kHz down to 500 Hz. Each held sample lasts ±30% at random (jitter); at 0 it stays clean.</td><td class="v">40</td></tr>
+      <tr><th>DRIV</th><td>0 to 32: soft clip. Above that the wave folds (wavefolder up to 8×), brighter and brighter.</td><td class="v">20</td></tr>
+      <tr><th>TONE</th><td>Low-pass after the crush. 127 = open.</td><td class="v">110</td></tr>
+      <tr><th>MIX</th><td>Dry to crushed. 127 = crushed only.</td><td class="v">127</td></tr>
+      <tr><th>ENV</th><td>On each trig it pushes BITS and RATE: above 64 it crushes more on the hit and cleans up; below, it cleans on the hit and crushes back.</td><td class="v">64</td></tr>
+      <tr><th>DEC</th><td>Envelope fall: 10 ms to 2 s, continuous; 127 holds.</td><td class="v">50</td></tr>
+    </table></div>
+  </article>
+
+  <article id="cl">
+    <div class="head"><span class="code">EFX-CL</span><h3>Crusher Lite</h3><span class="chip ok">v0.2</span></div>
+    <p>EFX-CR without the wavefolder: DRIV is just a 1× to 4× gain into a hard clip. Everything else is the same (TRK with dither, BITS, RATE with jitter, TONE, MIX, ENV, DEC). It costs less DSP: it certified at 2544 cycles, against 3229 for the CR.</p>
+    <div class="tip"><b>When to pick it:</b> in a full kit (with DRV-SI or EFX-RV), or when you do not need the folded sound. The hard clip only shows at high DRIV.</div>
+    <div class="tbl"><table>
+      <tr><th>DRIV</th><td>1× to 4× gain into a hard clip, level-compensated.</td><td class="v">20</td></tr>
+      <tr><th>…</th><td>The other parameters as in EFX-CR.</td><td class="v"></td></tr>
+    </table></div>
+  </article>
+</section>
+
+<section class="group" aria-label="More machines · DRV">
+  <h2>More machines · DRV</h2>
+
+  <article id="er">
+    <div class="head"><span class="code">DRV-ER</span><h3>Errant</h3><span class="chip ok">v0.1</span></div>
+    <p>The Errant voice: a saturated sine and a sub an octave below, a 50 Hz wobble on the pitch and four low-passes in series with feedback. No scales.</p>
+    <div class="tbl"><table>
+      <tr><th>PTCH</th><td>Normal MD tuning.</td><td class="v">48</td></tr>
+      <tr><th>SUB</th><td>Level of the oscillator an octave below.</td><td class="v">27</td></tr>
+      <tr><th>SHAP</th><td>Saturation of the main oscillator, 1x to 10x.</td><td class="v">127</td></tr>
+      <tr><th>GRIT</th><td>50 Hz wobble on the pitch (the Errant "grit").</td><td class="v">0</td></tr>
+      <tr><th>LPF</th><td>Filter cutoff. The filter is low on purpose: only FENV opens it on the attack. With a low LPF, notes above ~130 Hz (PTCH ~25) vanish once the filter closes; for higher notes raise LPF (35 to 60 works well with PTCH 28 to 48). <i>atlas 8</i></td><td class="v">16</td></tr>
+      <tr><th>RESO</th><td>Resonance.</td><td class="v">80</td></tr>
+      <tr><th>FENV</th><td>How much the envelope opens the filter.</td><td class="v">96</td></tr>
+      <tr><th>DEC</th><td>Length; the filter closes twice as fast. It uses the MD's own decay curve: up to ~72 it matches the plan, above that it lasts much longer on the unit (90 ≈ 2×, 126 goes past 30 s). <i>atlas 8</i></td><td class="v">64</td></tr>
+    </table></div>
+  </article>
+
+
+  <article id="pu">
+    <div class="head"><span class="code">DRV-PU</span><h3>Pulso</h3><span class="chip ok">v0.2</span></div>
+    <p>A pulse wave with hard sync and ring mod, for rough bleeps in the style of old sound chips. Each note starts bright and rounds off as it decays (a gentle low-pass that follows the note and the envelope); SYNC opens it again. It has no other filter: use the track's.</p>
+    <div class="tip"><b>How to use it:</b> notes that hardly change and a timbre that keeps moving: PWM in a slow zone, an MD LFO on SYNC and EFX-EC on the next track. Thin pulses (high PW) sound quieter: make up for it with the track level. It certified at 3484 cycles (MKII), one of the heavier machines.</div>
+    <div class="tip"><b>v0.2:</b> knobs in the shared voice order (1 PTCH · 2-3 SCAL KEY · 4 character | 5 brightness · 6 partner · 7 envelope · 8 length); kits made with the previous version need carrying over to the new order.</div>
+    <div class="tbl"><table>
+      <tr><th>PTCH</th><td>Normal MD tuning, held to SCAL and KEY.</td><td class="v">72</td></tr>
+      <tr><th>SCAL</th><td>OFF or a scale (see <a href="#scales">Scales</a>).</td><td class="v">OFF</td></tr>
+      <tr><th>KEY</th><td>Key of the scale.</td><td class="v">G</td></tr>
+      <tr><th>PW</th><td>Pulse width: 0 = square (hollow), 127 = a thin 3 % pulse (nasal).</td><td class="v">40</td></tr>
+      <tr><th>SYNC</th><td>Hard sync: 0 off; going up, the pulse runs from 1× to 8× the note and stays in tune (the torn sound). It also opens the rounding.</td><td class="v">0</td></tr>
+      <tr><th>RING</th><td>Ring mod with a square: 0 off, 1-42 at 1.5× the note (a fifth: tonal and dark), 43-84 at √7 (bell), 85-127 at √19 (high metal); the amount grows inside each zone.</td><td class="v">0</td></tr>
+      <tr><th>PWM</th><td>Moves PW with an internal triangle: 0 off, 1-42 slow (~8 s), 43-84 medium (~2 s), 85-127 fast (~0.5 s); deeper towards the top of each zone. It keeps running between notes.</td><td class="v">0</td></tr>
+      <tr><th>DEC</th><td>Note length, with DRV-BL's curve: 10 ms to 2 s; 127 holds the note. A trig while the note still sounds does not restart the wave, so it does not click.</td><td class="v">64</td></tr>
+    </table></div>
+  </article>
+
+  <article id="pz">
+    <div class="head"><span class="code">DRV-PZ</span><h3>Pizza</h3><span class="chip ok">v0.2</span></div>
+    <p>Phase modulation into a sine wavefolder, inspired by the Bastl Pizza (the idea, not a copy). A modulator at RATI times the note moves the phase of a sine; the result goes through a folder (it folds the wave back on itself) and a one-pole low-pass. The squared envelope adds to FM and FOLD (EMOD), so each note starts bright and settles. No scale: it tunes like the MD.</p>
+    <div class="tip"><b>How to use it:</b> one repeated note with a moving timbre: locks on RATI and FOLD, an MD LFO on FOLD or WAVE, and EFX-EC or EFX-RV on the next track (on the real Pizza the harmonic clouds come from the effects). Above 250 Hz the folder folds less, against aliasing. It certified at 3536 cycles (MKII).</div>
+    <div class="tbl"><table>
+      <tr><th>PTCH</th><td>Normal MD tuning.</td><td class="v">72</td></tr>
+      <tr><th>RATI</th><td>Modulator/note ratio: harmonic .5 1 1.5 2 3 4 5 7, then metallic 1.41 2.76 5.14 7.23.</td><td class="v">2</td></tr>
+      <tr><th>FM</th><td>How much the modulator moves the phase (squared curve: gentle at the bottom).</td><td class="v">48</td></tr>
+      <tr><th>FOLD</th><td>Folder gain, from 0.6 (round) to 8 (many folds). From ~108 to 127 the carrier is also ring-modulated by the modulator, before the folder.</td><td class="v">20</td></tr>
+      <tr><th>LPF</th><td>One-pole low-pass: 0 ≈ 70 Hz, 127 open.</td><td class="v">96</td></tr>
+      <tr><th>WAVE</th><td>Modulator shape, crossfaded: 0 sine, 64 saw, 127 square.</td><td class="v">0</td></tr>
+      <tr><th>EMOD</th><td>How much the envelope adds to FM and FOLD (0 = fixed timbre).</td><td class="v">64</td></tr>
+      <tr><th>DEC</th><td>Note length, with DRV-BL's curve; 127 holds the note. No click on repeats: the phases restart only once the note has died away.</td><td class="v">56</td></tr>
+    </table></div>
+  </article>
+
+  <article id="sw">
+    <div class="head"><span class="code">DRV-SW</span><h3>Swarm</h3><span class="chip ok">v0.3</span></div>
+    <p>Six oscillators that drift apart and line up again, for background drones and pads. With REL at maximum, one trig leaves it sounding forever.</p>
+    <div class="tip"><b>v0.2:</b> went from four to six oscillators (denser), and FOLD and XOR no longer carry a constant offset in the signal. The parameters are the same, so older kits still work; it is about 2 dB quieter.</div>
+    <div class="tip"><b>v0.3:</b> knobs in the shared voice order (1 PTCH · 2-3 SCAL KEY · 4 character | 5 brightness · 6 partner · 7 envelope · 8 length); it has no scale, so knobs 2-3 are SPRD and INTV; kits made with the previous version need carrying over to the new order.</div>
+    <div class="tbl"><table>
+      <tr><th>PTCH</th><td>Pitch of the centre oscillator.</td><td class="v">40</td></tr>
+      <tr><th>SPRD</th><td>How far apart the oscillators drift, up to 3 %.</td><td class="v">45</td></tr>
+      <tr><th>INTV</th><td>Interval of the other two: UNIS, OCT, 5TH, 4TH, CLST (a cluster of 1 and 2 semitones).</td><td class="v">5TH</td></tr>
+      <tr><th>WAVE</th><td>SAW, PULS, FOLD (the sum folded back, metallic), XOR (neighbours mixed at 1 bit, like a ring mod).</td><td class="v">SAW</td></tr>
+      <tr><th>CUT</th><td>Gentle low-pass.</td><td class="v">70</td></tr>
+      <tr><th>MOVE</th><td>How much a slow drift (about 12 s) pulls them together and apart.</td><td class="v">64</td></tr>
+      <tr><th>ATK</th><td>Envelope rise on each trig.</td><td class="v">70</td></tr>
+      <tr><th>REL</th><td>Fall; 127 never falls (drone).</td><td class="v">100</td></tr>
+    </table></div>
+  </article>
+
+  <article id="nl">
+    <div class="head"><span class="code">DRV-NL</span><h3>Noise Lite</h3><span class="chip ok">v0.1</span></div>
+    <p>The simple version of DRV-NS: RISE and FALL only, noise only, through two simple filters (no resonance, tone or stutter). Same LEN and ending logic. It costs less DSP: it certified at 2061 cycles, against 2702 for the NS.</p>
+    <div class="tip"><b>How to use it:</b> as DRV-NS (one trig per bar or beat, top on trig LEN + 1, MODE = FALL locked on the drop).</div>
+    <div class="tbl"><table>
+      <tr><th>MODE</th><td>RISE or FALL.</td><td class="v">RISE</td></tr>
+      <tr><th>LEN</th><td>1 to 16 gaps to the top.</td><td class="v">8</td></tr>
+      <tr><th>FROM</th><td>Filter at the start, 40 Hz to 7 kHz.</td><td class="v">20</td></tr>
+      <tr><th>TO</th><td>Filter at the end.</td><td class="v">120</td></tr>
+      <tr><th>CURV</th><td>Under 64 it starts fast, 64 linear, above it speeds up at the end.</td><td class="v">64</td></tr>
+      <tr><th>LVL</th><td>Level.</td><td class="v">110</td></tr>
+    </table></div>
+  </article>
+</section>
+
+<section class="group" id="scales" aria-label="Scales">
+  <h2>Scales and notes</h2>
+  <div class="cols">
+    <article>
+      <h3>SCAL</h3>
+      <p class="meta">On DRV-AT, DRV-BL, DRV-RS and DRV-PU (DRV-ST has no scale since v0.6). The encoder has 12 values per scale and KEY has 10 to 11 per note. With a scale on, PTCH goes to the nearest semitone and from there down to the scale note, counted from KEY. Since 17 November (AT v0.8, BL v0.4, ST v0.4, RS v0.3) the scale code has one more instruction, to follow a DSP56300 rule; the sound is the same.</p>
+      <div class="tbl"><table class="scales">
+        <tr><td>OFF</td><td>normal MD tuning</td></tr>
+        <tr><td>CHRO</td><td>every semitone</td></tr>
+        <tr><td>MIN</td><td>0 2 3 5 7 8 10</td></tr>
+        <tr><td>PHRY</td><td>0 1 3 5 7 8 10</td></tr>
+        <tr><td>HARM</td><td>0 2 3 5 7 8 11</td></tr>
+        <tr><td>PHRD</td><td>0 1 4 5 7 8 10</td></tr>
+        <tr><td>DOR</td><td>0 2 3 5 7 9 10</td></tr>
+        <tr><td>LOC</td><td>0 1 3 5 6 8 10</td></tr>
+        <tr><td>PENT</td><td>0 3 5 7 10</td></tr>
+        <tr><td>R5</td><td>0 7 (root and fifth)</td></tr>
+        <tr><td>DARK</td><td>0 1 7</td></tr>
+      </table></div>
+    </article>
+    <article>
+      <h3>DRV-SI PTCH</h3>
+      <p class="meta">The rumble's own curve: 24.5 × 2<sup>v/48</sup> Hz. One semitone is 4 values.</p>
+      <div class="tbl"><table class="notes">
+        <tr><td>G0</td><td>0</td><td>24.5 Hz</td></tr>
+        <tr><td>D1</td><td>28</td><td>36.7 Hz</td></tr>
+        <tr><td>E1</td><td>36</td><td>41.2 Hz</td></tr>
+        <tr><td>G1</td><td>48</td><td>49.0 Hz</td></tr>
+        <tr><td>A1</td><td>56</td><td>55.0 Hz</td></tr>
+        <tr><td>B1</td><td>64</td><td>61.7 Hz</td></tr>
+        <tr><td>D2</td><td>76</td><td>73.4 Hz</td></tr>
+        <tr><td>E2</td><td>84</td><td>82.4 Hz</td></tr>
+        <tr><td>G2</td><td>96</td><td>98.0 Hz</td></tr>
+        <tr><td>—</td><td>127</td><td>153 Hz</td></tr>
+      </table></div>
+    </article>
+  </div>
+</section>
+
+<section class="group" id="rules" aria-label="Rules">
+  <h2>Usage rules</h2>
+  <article>
+    <ul>
+      <li>The effects (EFX-EC, EFX-RV, EFX-SC) only process earlier tracks, up to 4 back; track order matters. 1 (L1, 1BK) is always the track just before.</li>
+      <li>DRV-SI and EFX-EC need a trig on every beat. EFX-RV only needs one trig to start.</li>
+      <li>After each send to the unit, power-cycle the MD or switch kits and back: it sometimes keeps the old kit in memory.</li>
+      <li>Ableton must be closed before any send.</li>
+      <li>To remove a machine from a slot: GLOBAL → FILE → MACHINE MGR → slot → ERASE. Installing over it also replaces it.</li>
+      <li>Any machine goes into any slot: <code>python tools/usr_send.py &lt;machine&gt;.syx --in N --out N --slot 1-16</code>. Each folder's <code>.syx</code> carries the slot it was built for; <code>--slot</code> changes it (MDS 1.1 packages too).</li>
+      <li>Each machine's files are in <code>usr/</code>: source, parameters and the built <code>.syx</code>.</li>
+    </ul>
+  </article>
+</section>
+
+</div>
+</div>
+
+<footer>Made by Rafael Cruz, November 2026. Defaults are what the unit shows when you pick the machine on an empty track.</footer>
+</div>
+
+<script>
+(function () {
+  var links = [].map.call(document.querySelectorAll('.side a'), function (a) { return [document.getElementById(a.getAttribute('href').slice(1)), a]; }).filter(function (x) { return x[0]; });
+  var tick = false;
+  function spy() {
+    tick = false;
+    var cur = null;
+    links.forEach(function (x) { if (x[0].getBoundingClientRect().top <= 80) cur = x[1]; });
+    links.forEach(function (x) { if (x[1] === cur) x[1].setAttribute('aria-current', 'true'); else x[1].removeAttribute('aria-current'); });
+  }
+  addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(spy); } }, { passive: true });
+  spy();
+})();
+</script>

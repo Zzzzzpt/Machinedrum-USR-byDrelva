@@ -1,0 +1,117 @@
+{
+  "id": "pt.rafa.usr.drv-br",
+  "display_name": "BREATH",
+  "category": "DRV",
+  "short_label": "BR",
+  "tonal": true,
+  "machine_version": "0.2",
+  "retrigger": "continuous",
+  "params": [
+    {
+      "name": "PTCH",
+      "default": 40,
+      "transform": "pitch"
+    },
+    {
+      "name": "SPRD",
+      "default": 45,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "INTV",
+      "default": 64,
+      "transform": "index",
+      "value_text": [
+        {
+          "min": 0,
+          "max": 25,
+          "text": "BEAT"
+        },
+        {
+          "min": 26,
+          "max": 51,
+          "text": "OCT"
+        },
+        {
+          "min": 52,
+          "max": 76,
+          "text": "5TH"
+        },
+        {
+          "min": 77,
+          "max": 102,
+          "text": "4TH"
+        },
+        {
+          "min": 103,
+          "max": 127,
+          "text": "CLST"
+        }
+      ]
+    },
+    {
+      "name": "WAVE",
+      "default": 16,
+      "transform": "index",
+      "value_text": [
+        {
+          "min": 0,
+          "max": 25,
+          "text": "SAW"
+        },
+        {
+          "min": 26,
+          "max": 51,
+          "text": "PULS"
+        },
+        {
+          "min": 52,
+          "max": 76,
+          "text": "SINE"
+        },
+        {
+          "min": 77,
+          "max": 102,
+          "text": "FOLD"
+        },
+        {
+          "min": 103,
+          "max": 127,
+          "text": "XOR"
+        }
+      ]
+    },
+    {
+      "name": "CUT",
+      "default": 70,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "MOVE",
+      "default": 64,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "BRTH",
+      "default": 0,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "REL",
+      "default": 100,
+      "transform": "unipolar_q23"
+    }
+  ],
+  "program": {
+    "x_workset_words": 0,
+    "y_workset_words": 30,
+    "relocations": [
+      "LOOP_SAW",
+      "LOOP_PULS",
+      "LOOP_SINE",
+      "LOOP_FOLD",
+      "LOOP_XOR"
+    ],
+    "imports": []
+  }
+}

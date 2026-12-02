@@ -1,0 +1,101 @@
+{
+  "id": "pt.rafa.usr.drv-st",
+  "display_name": "DUB STAB",
+  "category": "DRV",
+  "short_label": "ST",
+  "tonal": true,
+  "machine_version": "0.6",
+  "params": [
+    {
+      "name": "PTCH",
+      "default": 40,
+      "transform": "pitch"
+    },
+    {
+      "name": "CHRD",
+      "default": 8,
+      "transform": "index",
+      "value_text": [
+        {
+          "min": 0,
+          "max": 15,
+          "text": "MIN7"
+        },
+        {
+          "min": 16,
+          "max": 31,
+          "text": "MIN9"
+        },
+        {
+          "min": 32,
+          "max": 47,
+          "text": "MI11"
+        },
+        {
+          "min": 48,
+          "max": 63,
+          "text": "SUS9"
+        },
+        {
+          "min": 64,
+          "max": 79,
+          "text": "5TH"
+        },
+        {
+          "min": 80,
+          "max": 95,
+          "text": "MIN"
+        },
+        {
+          "min": 96,
+          "max": 111,
+          "text": "MAJ9"
+        },
+        {
+          "min": 112,
+          "max": 127,
+          "text": "DIM"
+        }
+      ]
+    },
+    {
+      "name": "SHPE",
+      "default": 48,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "DRIV",
+      "default": 40,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "CUT",
+      "default": 40,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "RES",
+      "default": 50,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "ENV",
+      "default": 90,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "DEC",
+      "default": 40,
+      "transform": "unipolar_q23"
+    }
+  ],
+  "program": {
+    "x_workset_words": 11,
+    "y_workset_words": 24,
+    "relocations": [
+      "OCT_LOOP",
+      "BLOCK_LOOP"
+    ],
+    "imports": []
+  }
+}

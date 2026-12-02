@@ -1,0 +1,121 @@
+{
+  "id": "pt.rafa.usr.efx-rn",
+  "display_name": "RESSONATOR",
+  "category": "EFX",
+  "short_label": "RN",
+  "tonal": true,
+  "retrigger": "continuous",
+  "neighbour": true,
+  "machine_version": "0.2",
+  "params": [
+    {
+      "name": "PTCH",
+      "default": 40,
+      "transform": "pitch"
+    },
+    {
+      "name": "CHRD",
+      "default": 50,
+      "transform": "index",
+      "value_text": [
+        {
+          "min": 0,
+          "max": 21,
+          "text": "UNIS"
+        },
+        {
+          "min": 22,
+          "max": 42,
+          "text": "OCT"
+        },
+        {
+          "min": 43,
+          "max": 63,
+          "text": "5TH"
+        },
+        {
+          "min": 64,
+          "max": 85,
+          "text": "4TH"
+        },
+        {
+          "min": 86,
+          "max": 106,
+          "text": "MIN"
+        },
+        {
+          "min": 107,
+          "max": 127,
+          "text": "MAJ"
+        }
+      ]
+    },
+    {
+      "name": "DEC",
+      "default": 90,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "DAMP",
+      "default": 30,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "DTUN",
+      "default": 30,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "IN",
+      "default": 64,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "MIX",
+      "default": 127,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "TRK",
+      "default": 0,
+      "transform": "index",
+      "value_text": [
+        {
+          "min": 0,
+          "max": 31,
+          "text": "1BK"
+        },
+        {
+          "min": 32,
+          "max": 63,
+          "text": "2BK"
+        },
+        {
+          "min": 64,
+          "max": 95,
+          "text": "3BK"
+        },
+        {
+          "min": 96,
+          "max": 127,
+          "text": "4BK"
+        }
+      ]
+    }
+  ],
+  "program": {
+    "x_workset_words": 0,
+    "y_workset_words": 42,
+    "relocations": [
+      "CLEAR_LOOP",
+      "FOLD_LOOP",
+      "BLOCK_LOOP"
+    ],
+    "imports": [
+      {
+        "symbol": "TRACK_MEMORY",
+        "abi_symbol": 6
+      }
+    ]
+  }
+}

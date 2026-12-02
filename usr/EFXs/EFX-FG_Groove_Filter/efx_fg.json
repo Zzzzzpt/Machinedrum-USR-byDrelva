@@ -1,0 +1,98 @@
+{
+  "id": "pt.rafa.usr.efx-fg",
+  "display_name": "GROOVE FILTER",
+  "category": "EFX",
+  "short_label": "FG",
+  "retrigger": "continuous",
+  "neighbour": true,
+  "machine_version": "0.1",
+  "params": [
+    {
+      "name": "CUT",
+      "default": 40,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "RES",
+      "default": 50,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "MODE",
+      "default": 0,
+      "transform": "index",
+      "value_text": [
+        {
+          "min": 0,
+          "max": 42,
+          "text": "LP"
+        },
+        {
+          "min": 43,
+          "max": 85,
+          "text": "BP"
+        },
+        {
+          "min": 86,
+          "max": 127,
+          "text": "HP"
+        }
+      ]
+    },
+    {
+      "name": "ENV",
+      "default": 96,
+      "transform": "bipolar_q23"
+    },
+    {
+      "name": "ATK",
+      "default": 0,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "DEC",
+      "default": 50,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "DRIV",
+      "default": 20,
+      "transform": "unipolar_q23"
+    },
+    {
+      "name": "TRK",
+      "default": 0,
+      "transform": "index",
+      "value_text": [
+        {
+          "min": 0,
+          "max": 31,
+          "text": "1BK"
+        },
+        {
+          "min": 32,
+          "max": 63,
+          "text": "2BK"
+        },
+        {
+          "min": 64,
+          "max": 95,
+          "text": "3BK"
+        },
+        {
+          "min": 96,
+          "max": 127,
+          "text": "4BK"
+        }
+      ]
+    }
+  ],
+  "program": {
+    "x_workset_words": 1,
+    "y_workset_words": 13,
+    "relocations": [
+      "BLOCK_LOOP"
+    ],
+    "imports": []
+  }
+}

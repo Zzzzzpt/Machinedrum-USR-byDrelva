@@ -1,0 +1,397 @@
+; EFX-EC: ECO SUJO, a dark, dirty echo on the track before, kept in the
+; track's own memory (2026-11-12).
+;
+; A track owns 1,536 words, 35 ms of audio. This echo writes only one word
+; for every D samples (the input averaged over about D samples) and plays
+; each word for D samples, so the same memory holds D times longer and the
+; repeats lose their top: at D = 7 nothing above 3 kHz is left.
+; Put one trigger on every beat: the time between two triggers is the beat,
+; and TIME is a part of it. D is the smallest that makes the echo fit, plus
+; LOFI. What goes back into the ring is driven into a soft clip, so the
+; repeats get rougher each time round.
+; The output is the echo alone; the track before plays the dry sound.
+;
+; Y:(r6+1) TIME  1/16, 1/8, 3/16, 1/4 of a bar, 32 settings to each
+; Y:(r6+2) FB    feedback 0 ... 1.1; from about 116 on the repeats no longer fade and
+;                the clip holds them, darker each time round
+; Y:(r6+3) LOFI  0...16 added to D
+; Y:(r6+4) DRIV  how hard the input hits the clip, Q23: 1x ... 4x
+; Y:(r6+5) DAMP  low-pass on what goes back into the ring, Q23: 0 = none,
+;                127 = about 400 Hz; the repeats darken each time round
+; Y:(r6+6) LOW   high-pass on what goes back, Q23: 0 = none, 127 = about 300 Hz
+; Y:(r6+7) FEEL  six zones, z = FEEL x 6 / 128: STR, STRH, TRI, TRIH, DOT, DOTH.
+;                z / 2 = straight, triplet (x 2/3), dotted (x 3/2); z odd = HOLD on:
+;                nothing goes in, the ring loops as it is
+; Y:(r6+8) TRK   which track it echoes: 1 ... 4 back (32 settings to each)
+; (v0.4, 2026-11-13: DAMP, LOW, HOLD, FEEL; at 0 the echo is v0.3)
+; (v0.6, 2026-11-14: the output smoothed twice, so the repeats no longer carry the bright images of the
+;  word rate (a dry clave came back brighter than it went in); DAMP as d^2, the whole knob usable)
+; Y:(r6+9)  first word of the ring         Y:(r6+10) words still to clear
+; Y:(r6+11) position in the ring           Y:(r6+12) D
+; Y:(r6+13) samples until the next word    Y:(r6+14) the input, averaged
+; Y:(r6+15) blocks since the trigger       Y:(r6+16) blocks per beat
+; Y:(r6+17) the word being played          Y:(r6+18) the output, smoothed
+; Y:(r6+19) 1 / D                          Y:(r6+20) the echo time in samples
+; Y:(r6+21) the word after the ring        Y:(r6+22) the LOFI it was set for
+; Y:(r6+23) DAMP filter state              Y:(r6+24) LOW filter state
+; Y:(r6+25) the output, smoothed a second time
+; (v0.7, 2026-11-24: HOLD and FEEL in one knob, each HOLD zone next to its feel; TRK on knob 8.
+;  With FEEL in the same zone and TRK 1BK the echo is v0.6 to the bit)
+
+        section DRV_EC
+
+INIT:
+        movec   #>$ffffff,m6
+        move    r1,a                    ; the track number, 0...15
+        move    a1,x0
+        asl     a
+        add     x0,a
+        asl     #9,a,a                  ; 1,536 x track
+TRACK_MEMORY:
+        move    #>$000000,x0            ; symbol 6: track 1's first word
+        add     x0,a
+        move    a1,y:(r6+9)
+        move    a1,y:(r6+11)
+        move    #>1536,x0
+        move    x0,y:(r6+10)            ; the memory is not cleared for us
+        clr     a
+        move    a,y:(r6+13)
+        move    a,y:(r6+14)
+        move    a,y:(r6+17)
+        move    a,y:(r6+18)
+        move    a,y:(r6+20)             ; no echo time yet: RENDER sets it
+        move    a,y:(r6+23)
+        move    a,y:(r6+24)
+        move    a,y:(r6+25)
+        move    #>$100000,x0
+        move    x0,y:(r6+15)
+        move    #>600,x0
+        move    x0,y:(r6+16)            ; 138 BPM until two triggers came
+        rts
+
+TRIG:
+        move    y:(r6+15),a             ; blocks since the last trigger
+        clr     b
+        move    b,y:(r6+15)
+        move    #>345,x0                ; a beat is 0.25 s ... 1.5 s
+        cmp     x0,a
+        blt     <TRIG_END
+        move    #>2067,x0
+        cmp     x0,a
+        bgt     <TRIG_END
+        move    y:(r6+16),b             ; within one block of the last: keep it,
+        sub     a,b                     ; or the ring would jump on every beat
+        abs     b
+        move    #>1,x0
+        cmp     x0,b
+        ble     <TRIG_END
+        move    a1,y:(r6+16)
+TRIG_END:
+        rts
+
+RENDER:
+        movec   #>$ffffff,m6
+        move    y:(r6+15),a
+        move    #>$100000,x0
+        cmp     x0,a
+        bge     <COUNTED
+        add     #1,a
+        move    a1,y:(r6+15)
+COUNTED:
+        ; After INIT: the ring is cleared, 512 words a block, in silence.
+        move    y:(r6+10),a
+        tst     a
+        ble     <READY
+        sub     #>512,a
+        move    a1,y:(r6+10)
+        move    y:(r6+11),r0
+        clr     a
+CLEAR_LOOP:
+        do      #512,CLEAR_END
+        move    a,y:(r0)+
+        nop
+CLEAR_END:
+        move    r0,y:(r6+11)
+        move    y:(r6+10),b
+        tst     b
+        bgt     <CLEAR_OUT
+        move    y:(r6+9),x0
+        move    x0,y:(r6+11)
+CLEAR_OUT:
+        rep     #32
+        move    a,y:(r7)+
+        rts
+
+READY:
+        ; The echo time: beat blocks x 8 samples is a 16th; TIME + 1 of them.
+        move    y:(r6+16),a
+        asl     #3,a,a
+        move    a1,x0
+        move    a1,a
+        move    y:(r6+1),b              ; TIME: 32 settings to each
+        asr     #5,b,b
+        move    b1,b
+TIME_LOOP:
+        do      #3,TIME_END
+        tst     b
+        beq     <TIME_NEXT
+        add     x0,a
+        sub     #1,b
+TIME_NEXT:
+        nop
+TIME_END:
+        move    y:(r6+7),x0             ; FEEL: z = v x 6 / 128, 0 ... 5
+        move    #>$060000,y0
+        mpy     x0,y0,b
+        move    b1,b
+        asr     b
+        move    b1,b                    ; z / 2: 0 straight, 1 triplet, 2 dotted
+        move    #>1,x0
+        cmp     x0,b
+        blt     <FEEL_END
+        bgt     <FEEL_DOT
+        move    a1,x0                   ; triplet: T x 2/3
+        move    #>$555555,y0        ; 2/3
+        mpy     x0,y0,a
+        bra     <FEEL_END
+FEEL_DOT:
+        move    a1,b                    ; dotted: T x 3/2
+        asr     b
+        add     b,a
+FEEL_END:
+        move    #>61000,x0              ; what 1,536 words hold at D = 40
+        cmp     x0,a
+        tgt     x0,a
+        move    a1,x1                   ; T samples
+        move    y:(r6+20),b
+        cmp     x1,b
+        bne     <RETUNE
+        move    y:(r6+3),a
+        move    y:(r6+22),x0
+        cmp     x0,a
+        beq     TUNED
+RETUNE:
+        move    x1,y:(r6+20)
+        move    y:(r6+3),x0
+        move    x0,y:(r6+22)
+        clr     a                       ; D = T / 1,536 + 1 + LOFI, at most 40
+        move    x1,a0
+        asl     a                       ; integer division, as in the PLUCK example
+        move    #>1536,x0
+        rep     #24
+        div     x0,a
+        move    a0,a
+        add     #1,a
+        move    y:(r6+3),x0
+        add     x0,a
+        move    #>40,x0
+        cmp     x0,a
+        tgt     x0,a
+        move    a1,y:(r6+12)
+        move    a1,y:(r6+13)
+        move    a1,x0
+        clr     a                       ; the ring is T / D words
+        move    x1,a0
+        asl     a
+        rep     #24
+        div     x0,a
+        move    a0,b
+        move    y:(r6+9),a
+        add     b,a
+        move    a1,y:(r6+21)
+        clr     a                       ; 1 / D
+        move    #>$800000,a0
+        asl     a
+        rep     #24
+        div     x0,a
+        move    a0,a
+        move    a1,y:(r6+19)
+        move    y:(r6+11),a             ; a shorter ring: back to its start
+        move    y:(r6+21),x0
+        cmp     x0,a
+        blt     <TUNED
+        move    y:(r6+9),x0
+        move    x0,y:(r6+11)
+TUNED:
+        ; DAMP: c = d^2 x (1 - kmin), kmin = D x 2 pi 400 / 44100
+        ; (the 400 Hz corner at the ring's word rate), at most 0.9; DAMP 0: c = 0.
+        clr     b
+        move    y:(r6+5),a
+        tst     a
+        beq     <DAMP_SET
+        move    a,x0
+        mpy     x0,x0,a                 ; w = d^2 (v0.6)
+        move    a,y1
+        move    y:(r6+12),x0            ; D
+        move    #>$074b76,y0
+        mpy     x0,y0,b
+        asl     #23,b,b                 ; D x 0.057, Q23
+        move    #>$733333,x0
+        cmp     x0,b
+        tgt     x0,b
+        move    b1,x0
+        move    #>$7fffff,b
+        sub     x0,b                    ; 1 - kmin
+        move    b,x0
+        mpy     x0,y1,b                 ; c
+DAMP_SET:
+        move    b,n0
+        ; LOW: kh = l x D x 2 pi 300 / 44100, at most 0.5; LOW 0: kh = 0 and its state 0.
+        clr     b
+        move    y:(r6+6),y1
+        move    y1,a
+        tst     a
+        bne     <LOW_ON
+        move    b,y:(r6+24)
+        bra     <LOW_SET
+LOW_ON:
+        move    y:(r6+12),x0            ; D
+        move    #>$057898,y0
+        mpy     x0,y0,b
+        asl     #23,b,b
+        move    #>$400000,x0
+        cmp     x0,b
+        tgt     x0,b
+        move    b,x0
+        mpy     x0,y1,b                 ; kh
+LOW_SET:
+        move    b,n6
+        ; HOLD: n7 = 1 in the odd FEEL zones (STRH, TRIH, DOTH)
+        move    y:(r6+7),x0
+        move    #>$060000,y0
+        mpy     x0,y0,a
+        move    a1,a                    ; z
+        move    a1,b
+        asr     b
+        move    b1,b
+        asl     b                       ; 2 x (z / 2)
+        sub     b,a                     ; z odd: 1
+        move    a1,n7
+        move    y:(r6+2),x0             ; feedback / 2, at most 0.55 (FB 1.1)
+        move    #>$466666,y0
+        mpy     x0,y0,a
+        move    a,n5
+        move    y:(r6+4),x0             ; a quarter of the drive
+        move    #>$600000,y0
+        mpy     x0,y0,a
+        add     #>$200000,a
+        move    a,n1
+        ; TRK: which track before, 1 ... 4 back (v0.7)
+        movec   #>$ffffff,m5
+        move    y:$7f0,r5               ; the descriptor of this track
+        move    y:(r6+8),x0
+        move    #>262144,y0             ; 1 / 32
+        mpy     x0,y0,a
+        move    a1,a
+        move    y:(r5+1),r4             ; one back
+        tst     a
+        beq     <TRK_SET
+        move    y:(r5+2),r4
+        sub     #1,a
+        beq     <TRK_SET
+        move    y:(r5+3),r4
+        sub     #1,a
+        beq     <TRK_SET
+        move    r7,r4                   ; four back is still in this buffer
+        movec   #>$1f,m5
+TRK_SET:
+        move    r4,r5
+        move    y:(r6+11),r0
+        move    y:(r6+21),r3
+        move    y:(r6+9),n3
+        move    y:(r6+12),n2
+        move    y:(r6+13),r2
+        move    y:(r6+14),y1
+        move    y:(r6+19),y0
+        move    y0,n4
+        move    y:(r6+17),x1
+        move    y:(r6+18),r1
+        move    y:(r6+25),r4            ; the second smoothing (v0.6)
+
+ECHO_LOOP:
+        do      #32,ECHO_END
+        move    y:(r5)+,a               ; the track before, averaged over
+        sub     y1,a                    ; about D samples
+        move    a,x0
+        mpy     x0,y0,a
+        add     y1,a
+        move    a,y1
+        move    (r2)-
+        move    r2,b
+        tst     b
+        bgt     <ECHO_HOLD
+        ; Every D samples one word leaves the ring and one goes in.
+        move    y:(r0),x1
+        move    n7,b
+        tst     b
+        beq     <ECHO_WRITE
+        move    (r0)+                   ; HOLD: the word stays, the ring loops as it is
+        bra     <ECHO_WRAP
+ECHO_WRITE:
+        move    n5,x0
+        mpy     x1,x0,b
+        asl     b                       ; the feedback, up to 1.1: above 1 the repeats hold
+        move    n1,x0
+        mpy     x0,y1,a
+        asl     #2,a,a
+        add     b,a
+        move    a,x0                    ; clips
+        mpy     x0,x0,a
+        move    a,y0
+        mpy     x0,y0,a
+        asr     #2,a,a
+        move    x0,b
+        sub     a,b                     ; x - x^3 / 4 rounds the corners
+        move    y:(r6+23),a             ; DAMP: s = x + c (s - x)
+        sub     b,a
+        move    a,x0
+        move    n0,y0
+        mpy     x0,y0,a
+        add     b,a
+        move    a,y:(r6+23)
+        move    a,b                     ; LOW: l = l + kh (s - l), out = s - l
+        move    y:(r6+24),y0
+        sub     y0,a
+        move    a,x0
+        move    n6,y0
+        mpy     x0,y0,a
+        move    y:(r6+24),y0
+        add     y0,a
+        move    a,y:(r6+24)
+        sub     a,b
+        move    b,y:(r0)+
+ECHO_WRAP:
+        move    n4,y0
+        move    r0,a
+        move    r3,x0
+        cmp     x0,a
+        bne     <ECHO_SAME
+        move    n3,r0
+ECHO_SAME:
+        move    n2,r2
+ECHO_HOLD:
+        move    r1,a                    ; the word being played, smoothed over
+        move    x1,b                    ; about D samples
+        sub     a,b
+        move    b,x0
+        mpy     x0,y0,b
+        add     b,a
+        move    a1,r1
+        move    r4,b                    ; and once more, over about D samples (v0.6)
+        sub     b,a
+        move    a,x0
+        mpy     x0,y0,a
+        add     b,a
+        move    a1,r4
+        move    a,y:(r7)+
+ECHO_END:
+        movec   #>$ffffff,m5
+        move    r0,y:(r6+11)
+        move    r2,y:(r6+13)
+        move    y1,y:(r6+14)
+        move    x1,y:(r6+17)
+        move    r1,y:(r6+18)
+        move    r4,y:(r6+25)
+        rts
+
+        endsec

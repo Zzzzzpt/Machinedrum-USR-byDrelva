@@ -1,0 +1,28 @@
+{
+  "id": "pt.rafa.usr.syn-er",
+  "display_name": "ERRANT VOICE",
+  "category": "DRV",
+  "short_label": "ER",
+  "tonal": true,
+  "machine_version": "0.1",
+  "params": [
+    { "name": "PTCH", "default": 48, "transform": "pitch" },
+    { "name": "SUB", "default": 27, "transform": "unipolar_q23" },
+    { "name": "SHAP", "default": 127, "transform": "unipolar_q23" },
+    { "name": "GRIT", "default": 0, "transform": "unipolar_q23" },
+    { "name": "LPF", "default": 16, "transform": "unipolar_square_q23" },
+    { "name": "RESO", "default": 80, "transform": "unipolar_q23" },
+    { "name": "FENV", "default": 96, "transform": "unipolar_q23" },
+    { "name": "DEC", "default": 64, "transform": "decay" }
+  ],
+  "program": {
+    "x_workset_words": 2,
+    "y_workset_words": 15,
+    "relocations": ["BLOCK_LOOP", "SQUARE_LOOP"],
+    "imports": [
+      { "symbol": "LFO_READ", "abi_symbol": 1 },
+      { "symbol": "OSC1_READ", "abi_symbol": 1 },
+      { "symbol": "OSC2_READ", "abi_symbol": 1 }
+    ]
+  }
+}
