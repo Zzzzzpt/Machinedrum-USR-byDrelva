@@ -8,6 +8,7 @@ USR machines made by **Rafael Cruz** for the Elektron Machinedrum SPS-1 MKII ([M
 **Where to start**
 - **[The machines](usr/README.md)**: what each one is and what every parameter does, synths first and then effects.
 - **Manual**: [the manual as a web page](https://zzzzzpt.github.io/Machinedrum-USR-byDrelva/manual_en.html) (English; the same file is [`docs/manual_en.html`](docs/manual_en.html)).
+- **Website**: [Machinedrum USR on drelvaaudio.com](https://drelvaaudio.com/kits/machinedrum-usr/), with the other Drelva plugins and hardware.
 
 ## The machines at a glance
 
