@@ -18,20 +18,20 @@ On the unit the synths are called **DRV-xx**, the sample player **SMP-PL** and t
 
 | Machine | Folder | What it is |
 |---|---|---|
-| **DRV-SI** Sismo Rumble | [`SYN-SI_Drelva_Sismo_Rumble`](usr/Synths/SYN-SI_Drelva_Sismo_Rumble) | rumble that follows the kick and plays its own 16ths |
-| **DRV-AT** Mini Atlantis | [`SYN-AT_Drelva_MiniAtlantis`](usr/Synths/SYN-AT_Drelva_MiniAtlantis) | SH-101-style voice played by hand, with scales |
-| **DRV-BL** FM Bleeps | [`SYN-BL_Drelva_Bleep_FM`](usr/Synths/SYN-BL_Drelva_Bleep_FM) | two-operator FM bleeps |
-| **DRV-ER** Errant Voice | [`SYN-ER_Drelva_Errant_Voice`](usr/Synths/SYN-ER_Drelva_Errant_Voice) | the Errant voice: saturated sine, sub and a 4-pole filter |
-| **DRV-ST** Dub Stab | [`SYN-ST_DUB_Stab`](usr/Synths/SYN-ST_DUB_Stab) | four-voice dub chord, sub, drive, 24 dB filter, 8 voicings |
+| **DRV-SI** Sismo Rumble | [`SYN-SI_Drelva_Sismo_Rumble`](usr/Synths/SYN-SI_Drelva_Sismo_Rumble) | rumble that follows the kick: one trig per beat and it plays the 16ths in between, with grooves, grit and pump |
+| **DRV-AT** Mini Atlantis | [`SYN-AT_Drelva_MiniAtlantis`](usr/Synths/SYN-AT_Drelva_MiniAtlantis) | SH-101-style voice (saw/pulse, square sub, resonant filter) played with PTCH locks, with scales |
+| **DRV-BL** FM Bleeps | [`SYN-BL_Drelva_Bleep_FM`](usr/Synths/SYN-BL_Drelva_Bleep_FM) | two-operator FM, bright attack settling to a sine, with scales |
+| **DRV-ER** Errant Voice | [`SYN-ER_Drelva_Errant_Voice`](usr/Synths/SYN-ER_Drelva_Errant_Voice) | the Errant voice: saturated sine and sub, pitch grit and a 4-pole filter kept low on purpose |
+| **DRV-ST** Dub Stab | [`SYN-ST_DUB_Stab`](usr/Synths/SYN-ST_DUB_Stab) | four-voice dub chord with sub, 8 voicings, drive and a 24 dB filter; the voices drift like tape |
 | **DRV-SW** Swarm | [`SYN-SW_Drelva_Swarm`](usr/Synths/SYN-SW_Drelva_Swarm) | drifting oscillators for pads and drones |
-| **DRV-RS** Reese | [`SYN-RS_Reese`](usr/Synths/SYN-RS_Reese) | two detuned saws for bass |
-| **DRV-NS** Noise Riser | [`SYN-NS_Noise_Riser`](usr/Synths/SYN-NS_Noise_Riser) | risers, falls, swells and hits that follow your trigs |
-| **DRV-NL** Noise Lite | [`SYN-NL_Noise_Lite`](usr/Synths/SYN-NL_Noise_Lite) | lighter riser, RISE and FALL only |
-| **DRV-PU** Pulso | [`SYN-PU_Pulso`](usr/Synths/SYN-PU_Pulso) | pulse with hard sync and ring mod for bleeps, rounds off as it decays |
+| **DRV-RS** Reese | [`SYN-RS_Reese`](usr/Synths/SYN-RS_Reese) | two detuned saws for bass, with a sine underneath so the low end holds, with scales |
+| **DRV-NS** Noise Riser | [`SYN-NS_Noise_Riser`](usr/Synths/SYN-NS_Noise_Riser) | risers, falls, swells and hits that count your trigs and land on the drop |
+| **DRV-NL** Noise Lite | [`SYN-NL_Noise_Lite`](usr/Synths/SYN-NL_Noise_Lite) | lighter riser: rise and fall only, less DSP |
+| **DRV-PU** Pulso | [`SYN-PU_Pulso`](usr/Synths/SYN-PU_Pulso) | pulse with hard sync, ring mod and PWM, chiptune-style bleeps, with scales |
 | **DRV-BR** Breath | [`SYN-BR_Drelva_Breath`](usr/Synths/SYN-BR_Drelva_Breath) | six oscillators for dark drones that breathe |
 | **DRV-PZ** Pizza | [`SYN-PZ_Drelva_Pizza`](usr/Synths/SYN-PZ_Drelva_Pizza) | phase modulation into a sine wavefolder, inspired by the Bastl Pizza |
-| **SMP-PL** Sample Player | [`SMP-PL_Sample_Player`](usr/Synths/SMP-PL_Sample_Player) | plays the 21 INTERNAL samples, original pitch at PTCH 64 |
-| **DRV-WT** Wavetable | [`SYN-WT_Wavetable`](usr/Synths/SYN-WT_Wavetable) | wavetable voice: 8 banks of 11 waves, morphing |
+| **SMP-PL** Sample Player | [`SMP-PL_Sample_Player`](usr/Synths/SMP-PL_Sample_Player) | plays the 21 internal samples, original pitch at PTCH 64, with start, random start, loop, attack and reverse, without clicks |
+| **DRV-WT** Wavetable | [`SYN-WT_Wavetable`](usr/Synths/SYN-WT_Wavetable) | wavetable voice: 8 banks of 11 waves, morphing, the position can drift by itself; every note on the semitone |
 
 **SMP-PL** and the SMP-G2 mod come generic: SMPL shows the slot numbers 01-21 and every slot plays at full speed. To show your own sample names, see [SMP-PL](usr/README.md#smp-pl--sample-player).
 
