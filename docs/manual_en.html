@@ -113,6 +113,10 @@ table.opts { font-size: 13.5px } table.opts th { color: var(--accent) }
 .more summary b { font-family: var(--f-mono); font-weight: 600; font-size: 13px } .more summary span { font-family: var(--f-mono); font-size: 12px }
 article.m .foot span:first-child { color: var(--fg) }
 article.m .head .code { font-size: 22px } article.m .head h3 { font-size: 26px }   /* nome maior (2026-12-13) */
+/* downloads (2026-12-14): grupo "Obter" no índice + link .syx no rodapé */
+.side .get a, .side .get a b { color: var(--accent) } .side .get a span { overflow: visible } .side .get svg { vertical-align: -2px; margin-right: 2px }
+.foot .dlf { margin-left: auto; color: var(--accent) } .foot .dlf a { color: var(--accent); text-underline-offset: 3px } .foot .dlf svg { vertical-align: -2px }
+@media (max-width: 900px) { .side .get a span { display: inline } }
 /* logo Drelva em marca de água, canto superior direito */
 header { position: relative }
 .brand { position: absolute; top: 0; right: 0; display:flex; align-items:center; gap:16px; color: var(--fg); opacity: .16; pointer-events: none }
@@ -129,6 +133,12 @@ header { position: relative }
 
 <div class="with-side">
 <nav class="side" aria-label="Machines by category">
+  <div class="side-group get"><h4>Get them</h4>
+    <a href="downloads/Drelva_USR_all.zip" download><b><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> Download all</b><span>.zip</span></a>
+    <a href="downloads/SMP-G2_mod_v0.63.syx" download><b><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> SMP-G2</b><span>by murdenihcam</span></a>
+    <a href="https://drelvaaudio.com/kits/machinedrum-usr/"><b>DrelvaAudio.com</b><span>↗</span></a>
+    <a href="https://github.com/Zzzzzpt/Machinedrum-USR-byDrelva"><b>GitHub</b> <span>Zzzzzpt ↗</span></a>
+  </div>
   <div class="side-group"><h4>Sounds · DRV</h4>
     <a href="#si"><b>DRV-SI</b><span>Sismo Rumble</span></a>
     <a href="#at"><b>DRV-AT</b><span>Mini Atlantis</span></a>
@@ -153,6 +163,9 @@ header { position: relative }
     <a href="#cr"><b>EFX-CR</b><span>Crusher</span></a>
     <a href="#cl"><b>EFX-CL</b><span>Crusher Lite</span></a>
     <a href="#rn"><b>EFX-RN</b><span>Ressonator</span></a>
+  </div>
+  <div class="side-group"><h4>Third party</h4>
+    <a href="#g2"><b>SMP-G2</b><span>Granular</span></a>
   </div>
   <div class="side-group"><h4>Reference</h4>
     <a href="#scales"><b>Scales</b><span>and notes</span></a>
@@ -196,7 +209,7 @@ header { position: relative }
       <tr><th>VAR</th><td>On the fixed grooves: a variation every 2, 4 or 8 bars. On EV and RND: the seed, which picks the groove and the A/B pair.</td><td class="v">- (0)</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 10% · Mk I ≈ 12%</span><span>Certified: MKI 5425 · MKII 4735 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 10% · Mk I ≈ 12%</span><span>Certified: MKI 5425 · MKII 4735 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/DRV-SI_v0.9.syx" download>DRV-SI_v0.9.syx</a></span></div>
   </article>
 
   <article id="at" class="m">
@@ -229,7 +242,7 @@ header { position: relative }
       <tr><th>DEC</th><td>Note length: from 10 ms (0) to 2 s (126), continuous, 64 ≈ 150 ms; 127 holds the note.</td><td class="v">64</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 6% · Mk I ≈ 8%</span><span>Certified: MKI 3536 · MKII 3093 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 6% · Mk I ≈ 8%</span><span>Certified: MKI 3536 · MKII 3093 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/DRV-AT_v0.8.syx" download>DRV-AT_v0.8.syx</a></span></div>
   </article>
 
   <article id="bl" class="m">
@@ -263,7 +276,7 @@ header { position: relative }
       <tr><th>DEC</th><td>Note length: from 10 ms (0) to 2 s (126), continuous, 64 ≈ 150 ms; 127 holds the note.</td><td class="v">64</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 6% · Mk I ≈ 7%</span><span>Certified: MKI 3310 · MKII 2902 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 6% · Mk I ≈ 7%</span><span>Certified: MKI 3310 · MKII 2902 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/DRV-BL_v0.5.syx" download>DRV-BL_v0.5.syx</a></span></div>
   </article>
 
   <article id="wt" class="m">
@@ -300,7 +313,7 @@ header { position: relative }
       <tr><th>DEC</th><td>10 ms to 2 s; 127 holds (a drone).</td><td class="v">80</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 8% · Mk I ≈ 12%</span><span>Certified: MKI 5700 · MKII 3669 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 8% · Mk I ≈ 12%</span><span>Certified: MKI 5700 · MKII 3669 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/DRV-WT_v0.8.syx" download>DRV-WT_v0.8.syx</a></span></div>
   </article>
 
   <article id="st" class="m">
@@ -335,7 +348,7 @@ header { position: relative }
       <tr><th>DEC</th><td>Stab length, on the DRV-AT DEC curve; the filter falls faster.</td><td class="v">40</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 7% · Mk I ≈ 9%</span><span>Certified: MKI 4189 · MKII 3572 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 7% · Mk I ≈ 9%</span><span>Certified: MKI 4189 · MKII 3572 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/DRV-ST_v0.6.syx" download>DRV-ST_v0.6.syx</a></span></div>
   </article>
 
   <article id="br" class="m">
@@ -373,7 +386,7 @@ header { position: relative }
       <tr><th>REL</th><td>Release; 127 never falls (drone). The attack is fixed, about 0.4 s.</td><td class="v">100</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 7% · Mk I ≈ 8%</span><span>Certified: MKI 3643 · MKII 3183 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 7% · Mk I ≈ 8%</span><span>Certified: MKI 3643 · MKII 3183 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/DRV-BR_v0.2.syx" download>DRV-BR_v0.2.syx</a></span></div>
   </article>
 
   <article id="rs" class="m">
@@ -407,7 +420,7 @@ header { position: relative }
       <tr><th>DEC</th><td>Length, on the DRV-AT DEC curve; 127 holds the note.</td><td class="v">110</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 6% · Mk I ≈ 7%</span><span>Certified: MKI 3439 · MKII 3020 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 6% · Mk I ≈ 7%</span><span>Certified: MKI 3439 · MKII 3020 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/DRV-RS_v0.4.syx" download>DRV-RS_v0.4.syx</a></span></div>
   </article>
 
   <article id="pl" class="m">
@@ -445,7 +458,7 @@ header { position: relative }
       <tr><th>DEC</th><td>Volume decay, on the DRV-AT DEC curve (0 = 10 ms, 64 = 150 ms, 126 = 2 s); at 127 it does not fall and the sample plays whole.</td><td class="v">127</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 9% · Mk I ≈ 11%</span><span>Certified: MKI 4955 · MKII 4462 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 9% · Mk I ≈ 11%</span><span>Certified: MKI 4955 · MKII 4462 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/SMP-PL_v1.6.syx" download>SMP-PL_v1.6.syx</a></span></div>
   </article>
 
   <article id="ns" class="m">
@@ -482,7 +495,7 @@ header { position: relative }
       <tr><th>STUT</th><td>Gates the sound faster and faster towards the top (1, 2, 4, 8, 16 per gap), like a snare roll. 0 = off.</td><td class="v">0</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 6% · Mk I ≈ 7%</span><span>Certified: MKI 3123 · MKII 2702 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 6% · Mk I ≈ 7%</span><span>Certified: MKI 3123 · MKII 2702 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/DRV-NS_v0.2.syx" download>DRV-NS_v0.2.syx</a></span></div>
   </article>
 
   <article id="er" class="m">
@@ -515,7 +528,7 @@ header { position: relative }
       <tr><th>DEC</th><td>Length; the filter closes twice as fast. It uses the MD's own decay curve: up to ~72 it matches the plan, above that it lasts much longer on the unit (90 ≈ 2×, 126 goes past 30 s). <i>atlas 8</i></td><td class="v">64</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 6% · Mk I ≈ 6%</span><span>Certified: MKI 2919 · MKII 2749 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 6% · Mk I ≈ 6%</span><span>Certified: MKI 2919 · MKII 2749 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/DRV-ER_v0.1.syx" download>DRV-ER_v0.1.syx</a></span></div>
   </article>
 
   <article id="pu" class="m">
@@ -552,7 +565,7 @@ header { position: relative }
       <tr><th>DEC</th><td>Note length, with DRV-BL's curve: 10 ms to 2 s; 127 holds the note. A trig while the note still sounds does not restart the wave, so it does not click.</td><td class="v">64</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 7% · Mk I ≈ 9%</span><span>Certified: MKI 4042 · MKII 3484 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 7% · Mk I ≈ 9%</span><span>Certified: MKI 4042 · MKII 3484 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/DRV-PU_v0.2.syx" download>DRV-PU_v0.2.syx</a></span></div>
   </article>
 
   <article id="pz" class="m">
@@ -587,7 +600,7 @@ header { position: relative }
       <tr><th>DEC</th><td>Note length, with DRV-BL's curve; 127 holds the note. No click on repeats: the phases restart only once the note has died away.</td><td class="v">56</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 7% · Mk I ≈ 8%</span><span>Certified: MKI 3884 · MKII 3536 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 7% · Mk I ≈ 8%</span><span>Certified: MKI 3884 · MKII 3536 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/DRV-PZ_v0.2.syx" download>DRV-PZ_v0.2.syx</a></span></div>
   </article>
 
   <article id="sw" class="m">
@@ -624,7 +637,7 @@ header { position: relative }
       <tr><th>REL</th><td>Fall; 127 never falls (drone).</td><td class="v">100</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 6% · Mk I ≈ 6%</span><span>Certified: MKI 3007 · MKII 2671 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 6% · Mk I ≈ 6%</span><span>Certified: MKI 3007 · MKII 2671 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/DRV-SW_v0.3.syx" download>DRV-SW_v0.3.syx</a></span></div>
   </article>
 
   <article id="nl" class="m">
@@ -654,7 +667,7 @@ header { position: relative }
       <tr><th>LVL</th><td>Level.</td><td class="v">110</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 4% · Mk I ≈ 5%</span><span>Certified: MKI 2358 · MKII 2061 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 4% · Mk I ≈ 5%</span><span>Certified: MKI 2358 · MKII 2061 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/DRV-NL_v0.1.syx" download>DRV-NL_v0.1.syx</a></span></div>
   </article>
 </section>
 
@@ -698,7 +711,7 @@ header { position: relative }
       <tr><th>TRK</th><td>Which track it echoes: 1BK (the track just before) to 4BK. <i>v0.7</i></td><td class="v">1BK</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 5% · Mk I ≈ 6%</span><span>Certified: MKI 2836 · MKII 2472 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 5% · Mk I ≈ 6%</span><span>Certified: MKI 2836 · MKII 2472 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/EFX-EC_v0.7.syx" download>EFX-EC_v0.7.syx</a></span></div>
   </article>
 
   <article id="rv" class="m">
@@ -737,7 +750,7 @@ header { position: relative }
       <tr><th>DIRT</th><td>Saturates the input.</td><td class="v">32</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 9% · Mk I ≈ 11%</span><span>Certified: MKI 5037 · MKII 4249 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 9% · Mk I ≈ 11%</span><span>Certified: MKI 5037 · MKII 4249 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/EFX-RV_v0.7.syx" download>EFX-RV_v0.7.syx</a></span></div>
   </article>
 
   <article id="sc" class="m">
@@ -772,7 +785,7 @@ header { position: relative }
       <tr><th>CURV</th><td>Shape of the return: 0 gentle (exponential), 127 hard pump (linear).</td><td class="v">32</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 2% · Mk I ≈ 3%</span><span>Certified: MKI 1323 · MKII 1143 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 2% · Mk I ≈ 3%</span><span>Certified: MKI 1323 · MKII 1143 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/EFX-SC_v0.3.syx" download>EFX-SC_v0.3.syx</a></span></div>
   </article>
 
   <article id="fg" class="m">
@@ -807,7 +820,7 @@ header { position: relative }
       <tr><th>TRK</th><td>Which track it hears: 1BK to 4BK.</td><td class="v">1BK</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 3% · Mk I ≈ 4%</span><span>Certified: MKI 1865 · MKII 1602 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 3% · Mk I ≈ 4%</span><span>Certified: MKI 1865 · MKII 1602 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/EFX-FG_v0.1.syx" download>EFX-FG_v0.1.syx</a></span></div>
   </article>
 
   <article id="cr" class="m">
@@ -842,7 +855,7 @@ header { position: relative }
       <tr><th>DEC</th><td>Envelope fall: 10 ms to 2 s, continuous; 127 holds.</td><td class="v">50</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 7% · Mk I ≈ 8%</span><span>Certified: MKI 3650 · MKII 3229 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 7% · Mk I ≈ 8%</span><span>Certified: MKI 3650 · MKII 3229 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/EFX-CR_v0.2.syx" download>EFX-CR_v0.2.syx</a></span></div>
   </article>
 
   <article id="cl" class="m">
@@ -871,7 +884,7 @@ header { position: relative }
       <tr><th>…</th><td>The other parameters as in EFX-CR.</td><td class="v"></td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 5% · Mk I ≈ 6%</span><span>Certified: MKI 2923 · MKII 2544 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 5% · Mk I ≈ 6%</span><span>Certified: MKI 2923 · MKII 2544 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/EFX-CL_v0.2.syx" download>EFX-CL_v0.2.syx</a></span></div>
   </article>
 
   <article id="rn" class="m">
@@ -907,7 +920,46 @@ header { position: relative }
       <tr><th>TRK</th><td>Which track it hears: 1BK to 4BK.</td><td class="v">1BK</td></tr>
     </table></div></details>
     </div>
-    <div class="foot meta"><span>DSP per track: Mk II 7% · Mk I ≈ 10%</span><span>Certified: MKI 4821 · MKII 3580 cycles</span></div>
+    <div class="foot meta"><span>DSP per track: Mk II 7% · Mk I ≈ 10%</span><span>Certified: MKI 4821 · MKII 3580 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/EFX-RN_v0.2.syx" download>EFX-RN_v0.2.syx</a></span></div>
+  </article>
+</section>
+
+<section class="group" aria-label="Third party">
+  <h2>Third party · murdenihcam</h2>
+
+  <article id="g2" class="m">
+    <div class="head"><span class="code">SMP-G2</span><h3>Granular E12</h3><span class="chip ok">v0.63</span></div>
+    <details class="desc"><summary><p>A granular player for the E12 samples, by murdenihcam: up to 3 grains at once, a playhead you can freeze or move. In this version SMPL picks the sample like SMP-PL and PTCH 64 is the original pitch on every slot. <span class="lm">read more</span></p></summary>
+      <div class="tip"><b>Credit:</b> SMP-G2 0.6 (E12 GRANULAR) by <a href="https://github.com/murdenihcam/murdenihcam-usr-machines" style="color:inherit">murdenihcam</a>, GPL-3.0. Modified by Rafael Cruz (0.61 to 0.63): SMPL is a 0 to 127 knob with 5 settings per slot, PTCH 64 is the original pitch whatever speed a slot is stored at, and the cycles no longer depend on the samples. Everything else is the original.</div>
+    <p>Grains are short pieces of the sample with soft fades, played over and over from a playhead. With SCAN at 64 the playhead stands still at SEEK: a frozen texture. Turn SCAN and it travels through the sample; SPRY scatters the grains around it.</p>
+    <div class="tip"><b>Track:</b> any. One SMP-G2 is about 11 % of the kit DSP on a Mk II, so about 9 in one kit.</div>
+    </details>
+    <div class="kn">
+    <div class="tbl"><table>
+      <tr><th>PTCH</th><td>Tunes the grains, ±32 semitones.</td><td class="v">64</td></tr>
+      <tr><th>SMPL</th><td>Picks the E12 sample, 01 to 21.</td><td class="v">03</td></tr>
+      <tr><th>DEC</th><td>Sets how long the sound lasts; 127 holds.</td><td class="v">64</td></tr>
+      <tr><th>DENS</th><td>Sets how many grains play at once.</td><td class="v">64</td></tr>
+      <tr><th>SEEK</th><td>Sets where in the sample the grains start.</td><td class="v">0</td></tr>
+      <tr><th>SCAN</th><td>Moves the playhead; 64 stands still.</td><td class="v">64</td></tr>
+      <tr><th>GRAN</th><td>Sets the grain length.</td><td class="v">64</td></tr>
+      <tr><th>SPRY</th><td>Scatters the grains; above 64 some play backwards.</td><td class="v">0</td></tr>
+    </table></div>
+    <div class="md-screen" data-name="SMP-G2" data-crop="knobs" data-knobs="PTCH:64:64,SMPL:03:12,DEC:64:64,DENS:64:64,SEEK:0:0,SCAN:64:64,GRAN:64:64,SPRY:0:0"></div>
+    </div>
+    <div class="more">
+      <details><summary><b>KNOBS</b> — full explanation</summary><div class="tbl old"><table>
+      <tr><th>PTCH</th><td>Pitch of the grains in half-semitone steps, ±32 semitones. 64 is the original pitch on every slot, also on slots stored at 1/2, 1/4 or 1/8 speed. It does not change the scan speed or the grain length.</td><td class="v">64</td></tr>
+      <tr><th>SMPL</th><td>Sample Manager slot 01 to 21, 5 settings per slot (0 to 4 = 01 … 100 and up = 21). Read on the trig: turning it while a held sound plays changes nothing until the next trig. <i>mod</i></td><td class="v">03</td></tr>
+      <tr><th>DEC</th><td>Fade-out from about 30 ms to 30 s; 64 is about 1 s; 127 never fades. The grains keep looping through the sample as long as it sounds.</td><td class="v">64</td></tr>
+      <tr><th>DENS</th><td>Grains at once on average, from 0.5 (with gaps) to 3. Up to about 49 one grain at full rate; above, they overlap at half rate. The level stays even.</td><td class="v">64</td></tr>
+      <tr><th>SEEK</th><td>Where the grains start, from the beginning (0) to the end (127). It matters most with SCAN at 64.</td><td class="v">0</td></tr>
+      <tr><th>SCAN</th><td>Playhead speed: 64 still, higher forward, lower backward, up to about 2×; it wraps at the ends. Small turns from 64 give a very slow drift.</td><td class="v">64</td></tr>
+      <tr><th>GRAN</th><td>Grain length, about 3 ms to 740 ms; 64 is about 46 ms. Each grain fades in and out over about a quarter of its length.</td><td class="v">64</td></tr>
+      <tr><th>SPRY</th><td>Random start around the playhead, up to the whole sample. Above 64, a growing chance that a grain plays backwards (50 % at 127).</td><td class="v">0</td></tr>
+    </table></div></details>
+    </div>
+    <div class="foot meta"><span>DSP per track: Mk II 11% · Mk I ≈ 13%</span><span>Certified: MKI 5962 · MKII 5298 cycles</span><span class="dlf"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6.5 8 10.5 12 6.5M2 14h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> <a href="downloads/SMP-G2_mod_v0.63.syx" download>SMP-G2_mod_v0.63.syx</a></span></div>
   </article>
 </section>
 
@@ -969,7 +1021,7 @@ header { position: relative }
 </div>
 </div>
 
-<footer>Made by Rafael Cruz, December 2026. Defaults are what the unit shows when you pick the machine on an empty track.</footer>
+<footer>Made by Rafael Cruz, December 2026. SMP-G2 by <a href="https://github.com/murdenihcam/murdenihcam-usr-machines" style="color:inherit">murdenihcam</a>, modified by Rafael Cruz (GPL-3.0). Defaults are what the unit shows when you pick the machine on an empty track.</footer>
 </div>
 
 <script>
